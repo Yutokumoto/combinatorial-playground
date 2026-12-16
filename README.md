@@ -1,0 +1,23 @@
+# Combinatorial Playground
+
+Ver.1.0 開発仕様書セット 改訂2（2026-12-16）
+
+旧版を置き換える正本。PlayとPuzzleを二本柱とし、Nim・初心者向け用語・早期試遊を追加。
+
+組合せゲームを誰でも楽しめる、アカウント不要のブラウザゲームサイト。最初は有限半順序ゲームを中心とする。遊び・普及を優先し、解析は任意で開く。
+
+## 文書案内
+- [VISION](docs/VISION.md): 目的と優先順位
+- [SPECIFICATION](docs/SPECIFICATION.md): 機能仕様
+- [MATHEMATICAL_RULES](docs/MATHEMATICAL_RULES.md): 数学的定義
+- [UI_UX](docs/UI_UX.md): 画面と操作
+- [ARCHITECTURE](docs/ARCHITECTURE.md): 実装設計
+- [TESTING](docs/TESTING.md): 検証基準
+- [ROADMAP](docs/ROADMAP.md): 段階的開発
+- [PUZZLE_COMPETITION](docs/PUZZLE_COMPETITION.md): パズル・競技仕様
+- [PLAYTEST](docs/PLAYTEST.md): 試作版と調整計画
+- [AGENTS](AGENTS.md): 開発エージェントへの指示
+
+本資料は設計文書。既存リポジトリの実装進捗は未確認。初回指示は `CODEX_FIRST_TASK.md`、早期試作指示は `CODEX_PUZZLE_PROTOTYPE.md` を参照。
+
+「必須」はVer.1の合意事項、「暫定」は実装時に検証・調整可能な設計値。「将来」はVer.1の対象外。文書間に矛盾があれば数学的定義はMATHEMATICAL_RULES、機能範囲はSPECIFICATION、画面はUI_UXを優先し、矛盾を報告する。
