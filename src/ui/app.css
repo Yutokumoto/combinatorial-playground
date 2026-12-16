@@ -1,0 +1,652 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  --ink: #293e36;
+  --green: #126e5f;
+  --edge: #e1dace;
+  --mint: #eaf5ee;
+  --muted: #676c60;
+  --paper: #fffef9;
+  color: var(--ink);
+  font:
+    16px/1.6 'Hiragino Sans',
+    'Yu Gothic',
+    system-ui,
+    sans-serif;
+}
+body {
+  margin: 0;
+  background: #f8f4ea;
+}
+button,
+input,
+select {
+  font: inherit;
+  font-size: 0.9rem;
+  color: inherit;
+  min-width: 0;
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+}
+button,
+.brand,
+.eyebrow,
+nav,
+.actions,
+.tags,
+.scorebar,
+.scorebar span,
+.bar,
+.intro,
+h2,
+.row,
+.choices,
+.answers,
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  font-weight: 650;
+  justify-content: center;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+button:enabled:hover {
+  border-color: var(--green);
+  background: #eff7ef;
+}
+button:disabled {
+  opacity: 0.47;
+  cursor: default;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid #d9833d;
+  outline-offset: 2px;
+}
+button[aria-pressed='true']:not(.piece) {
+  background: var(--mint);
+  border-color: var(--green);
+  color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+button.primary {
+  background: var(--green);
+  border: none;
+  color: white;
+  box-shadow: 0 4px 0 #134e43;
+  padding: 0.83rem 1.5rem;
+  font-size: 1.02rem;
+  letter-spacing: 0.04em;
+}
+button.primary:enabled:hover {
+  background: #0a5b50;
+}
+button.primary:active {
+  transform: translateY(2px);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+p,
+.caption {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+header {
+  background: var(--paper);
+  border-bottom: 1px solid var(--edge);
+}
+.bar,
+main {
+  margin: auto;
+  width: min(1080px, 92%);
+}
+.bar {
+  min-height: 76px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 12px 0;
+}
+.brand {
+  font:
+    bold 1.42rem Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  gap: 12px;
+}
+nav button,
+.link {
+  background: none;
+  border: 1px solid transparent;
+}
+nav button,
+nav select {
+  font-size: 0.85rem;
+  padding: 0.5rem 0.75rem;
+}
+nav select {
+  margin-left: 10px;
+}
+.link {
+  color: var(--green);
+  padding: 0.5rem 0.2rem;
+}
+.link:enabled:hover,
+nav button:enabled:hover {
+  border-color: transparent;
+}
+.intro {
+  justify-content: space-between;
+  padding: 24px 8px 20px;
+}
+.eyebrow {
+  font-size: 0.8rem;
+  letter-spacing: 0.15em;
+  color: var(--green);
+  font-weight: 800;
+}
+.eyebrow i {
+  width: 23px;
+  height: 3px;
+  background: #dc7446;
+}
+h1 {
+  font-size: clamp(2rem, 4vw, 2.7rem);
+  letter-spacing: 0.015em;
+  margin: 0.1rem 0 0.35rem;
+  line-height: 1.4;
+}
+.banner {
+  width: min(36%, 360px);
+  margin-right: 4%;
+}
+.lobby,
+.round {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.panel,
+.scorebar {
+  background: var(--paper);
+  padding: 28px 30px;
+  border-radius: 22px;
+  border: 1px solid var(--edge);
+  box-shadow:
+    0 5px 0 #58432209,
+    0 10px 30px #704c1906;
+  min-width: 0;
+}
+h2 {
+  gap: 12px;
+  font-size: 1.23rem;
+}
+h2 b {
+  font:
+    bold 1.05rem Georgia,
+    serif;
+  color: var(--green);
+  background: #e4f0e8;
+  padding: 6px 8px;
+  border-radius: 9px;
+}
+.games {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 13px;
+  margin: 22px 0;
+}
+.games button {
+  flex-direction: column;
+  position: relative;
+  font-size: 0.95rem;
+  gap: 9px;
+  min-height: 144px;
+  background: #fcf9f1;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  padding: 0.8rem 0.4rem;
+  border-radius: 15px;
+}
+.games svg[viewBox^='-5'] {
+  width: min(98px, 85%);
+}
+.games .lucide {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  border-radius: 50%;
+  padding: 2px;
+  color: white;
+  background: var(--green);
+}
+.tutorial {
+  border-top: 1px dashed var(--edge);
+  padding-top: 10px;
+}
+.tutorial p {
+  padding: 10px 0;
+}
+.setup h2 {
+  margin-bottom: 20px;
+}
+.row {
+  gap: 12px;
+  margin-top: 19px;
+}
+.row strong {
+  font-size: 0.88rem;
+  flex: 0 0 48px;
+}
+.choices {
+  flex: 1;
+  gap: 6px;
+}
+.choices button {
+  flex: 1;
+  font-size: 0.86rem;
+  padding: 10px 2px;
+  min-height: 44px;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.description {
+  font-size: 0.8rem;
+  margin: 7px 0 0 60px;
+}
+.setup .primary,
+.question .primary {
+  margin-top: 25px;
+  width: 100%;
+}
+footer {
+  text-align: center;
+  color: #767464;
+  padding: 28px 0;
+  font-size: 0.78rem;
+}
+.tune,
+.result,
+.feedback {
+  max-width: 890px;
+  margin: 34px auto;
+  display: grid;
+  gap: 18px;
+}
+.inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 16px;
+}
+label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.88rem;
+}
+fieldset {
+  min-width: 0;
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+}
+.actions,
+.answers,
+.tags,
+.scorebar {
+  flex-wrap: wrap;
+}
+.actions {
+  gap: 12px;
+}
+.scroll {
+  overflow: auto;
+}
+table {
+  width: 100%;
+  white-space: nowrap;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.9rem;
+}
+td,
+th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--edge);
+}
+th {
+  background: var(--mint);
+}
+.feedback {
+  max-width: 430px;
+  text-align: center;
+  justify-items: center;
+}
+.scorebar {
+  margin: 26px 0 20px;
+  padding: 10px 25px;
+  gap: 24px;
+  border-radius: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.scorebar .link {
+  margin-left: auto;
+}
+.urgent,
+[role='alert'] {
+  color: #a33823;
+}
+.round {
+  grid-template-columns: 1.4fr 1fr;
+}
+.round .panel {
+  padding: 22px;
+}
+.question h2,
+.field p {
+  margin: 10px 0;
+}
+.question p {
+  margin-bottom: 16px;
+}
+.question .actions,
+.field .actions {
+  justify-content: center;
+  margin-top: 10px;
+}
+.answers {
+  margin-top: 14px;
+}
+.answers button {
+  flex: 1;
+  min-width: 45px;
+  font-size: 1rem;
+}
+.tags {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.tags strong,
+.virtual {
+  border-radius: 8px;
+  padding: 4px 9px;
+  background: var(--mint);
+  color: var(--green);
+}
+.virtual {
+  color: #8f4d22;
+  background: #fff0be;
+}
+.boardArea {
+  border-radius: 14px;
+  border: 1px solid #ead9bd;
+  background:
+    radial-gradient(#e1d0aa80 1px, transparent 1px) 0 0/16px 16px,
+    #faf1dc;
+  margin-top: 12px;
+}
+.boardArea .scroll {
+  max-height: 54vh;
+  padding: 6px 0;
+  display: flex;
+  min-height: 196px;
+}
+.boardArea .scroll > div {
+  flex: none;
+}
+.zoom {
+  justify-content: flex-end;
+  padding: 6px;
+}
+.zoom button {
+  padding: 8px;
+  border-radius: 50%;
+}
+.board {
+  position: relative;
+  transform-origin: top left;
+  margin: 0 4px;
+}
+.board small {
+  position: absolute;
+  top: 100%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+button.piece {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 44px;
+  height: 43px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 0;
+  background: linear-gradient(#ce8e52, #95502d);
+  box-shadow:
+    0 4px 0 #66391e,
+    0 7px 6px #60361738,
+    inset 0 0 0 3px #fff4c637;
+  color: white;
+  border: 1px solid #8c4820;
+}
+button.piece:hover:enabled {
+  background: #99522b;
+}
+.nim .piece {
+  width: 52px;
+  border-radius: 40%;
+  height: 35px;
+  background: linear-gradient(#369985, #196756);
+  border-color: #165b50;
+  box-shadow:
+    0 4px #174b41,
+    inset 0 0 0 3px #cce8cb4a;
+}
+.chomp .piece {
+  width: 44px;
+  height: 42px;
+  border: 6px outset #a56643;
+  border-radius: 6px;
+  background: #81492f;
+  box-shadow: 0 4px #63321c;
+}
+button.piece.poison {
+  background: #a12e21;
+  border-color: #8b2d23;
+}
+button.piece.preview {
+  outline: 3px dashed #be4e1e;
+  outline-offset: -2px;
+  background: #ffe7a3;
+  color: #452d1a;
+}
+button.piece.picked {
+  outline: 4px solid #104d47;
+}
+.marked:after {
+  content: '★';
+  position: absolute;
+  top: -9px;
+  right: -7px;
+  color: #183930;
+  background: #fff3b1;
+  border-radius: 50%;
+  padding: 2px;
+}
+.caption {
+  font-size: 0.83rem;
+  text-align: center;
+  padding: 10px 3px;
+}
+@media (max-width: 1000px) {
+  .lobby {
+    gap: 16px;
+    grid-template-columns: 0.95fr 1.05fr;
+  }
+  .panel {
+    padding: 18px;
+  }
+  .games {
+    gap: 8px;
+  }
+  .games button {
+    min-height: 128px;
+  }
+  .choices svg {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .lobby,
+  .round {
+    grid-template-columns: 1fr;
+  }
+  .bar,
+  main {
+    width: min(94%, 580px);
+  }
+  .bar {
+    justify-content: center;
+  }
+  .brand {
+    font-size: 1.3rem;
+  }
+  nav {
+    gap: 4px;
+  }
+  nav button,
+  nav select {
+    padding: 6px;
+    font-size: 0.8rem;
+    margin: 0;
+  }
+  .intro {
+    padding: 18px 4px;
+  }
+  .intro p {
+    font-size: 0.8rem;
+  }
+  .banner {
+    margin: 0;
+    width: 32%;
+    flex: none;
+  }
+  .games {
+    margin: 12px 0;
+  }
+  .games button {
+    min-height: 88px;
+    font-size: 0.8rem;
+    gap: 4px;
+    padding: 0.55rem 0.25rem;
+  }
+  .games svg[viewBox^='-5'] {
+    width: 65px;
+  }
+  .games .lucide {
+    top: 3px;
+    right: 3px;
+  }
+  .panel,
+  .round .panel {
+    padding: 15px;
+    border-radius: 16px;
+  }
+  .tutorial {
+    padding-top: 5px;
+  }
+  .setup h2,
+  .row {
+    margin: 0 0 8px;
+  }
+  .row {
+    gap: 6px;
+  }
+  .row strong {
+    flex-basis: 42px;
+    font-size: 0.81rem;
+  }
+  .description {
+    margin: 0 0 9px 48px;
+    font-size: 0.74rem;
+  }
+  .choices {
+    gap: 4px;
+  }
+  .choices button {
+    font-size: 0.78rem;
+  }
+  .setup .primary,
+  .question .primary {
+    margin: 10px 0 4px;
+  }
+  .scorebar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    gap: 8px;
+    padding: 4px 8px;
+    font-size: 0.79rem;
+    margin: 10px 0;
+  }
+  .round {
+    gap: 12px;
+  }
+  .boardArea .scroll {
+    min-height: 108px;
+    max-height: 40vh;
+  }
+  .question p,
+  .field p {
+    font-size: 0.84rem;
+    margin: 6px 0;
+  }
+  .question h2,
+  h2 {
+    font-size: 1.05rem;
+  }
+  .answers {
+    margin-top: 8px;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .inputs {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.last {
+  font-size: 0.9rem;
+  margin: -5px 0 12px;
+  color: var(--green);
+  font-weight: bold;
+}
+@media (max-width: 380px) {
+  .brand {
+    font-size: 1.12rem;
+    gap: 6px;
+  }
+  .intro h1 {
+    font-size: 1.65rem;
+  }
+  .choices button {
+    font-size: 0.74rem;
+  }
+}

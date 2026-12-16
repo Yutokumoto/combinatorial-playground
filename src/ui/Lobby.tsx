@@ -1,0 +1,274 @@
+import { useState } from 'react'
+import { ArrowRight, Check, Clock, GraduationCap, Heart, RefreshCw, Download } from 'lucide-react'
+import { defaults, formats, type Balance, type Setup } from '../puzzle/types'
+import { download } from '../puzzle/log'
+import { Art, Banner } from './Art'
+import { label, gameList, levels, modes } from './labels'
+
+interface SettingsProps {
+  setup: Setup
+  change: (s: Setup) => void
+}
+
+export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => void }) {
+  const [step, setStep] = useState(0)
+  const b = s.balance
+  const term = (key: Parameters<typeof label>[0]) => label(key, s.terms)
+  return (
+    <>
+      <section className="intro">
+        <div>
+          <div className="eyebrow">
+            <i />
+            PUZZLE LAB
+          </div>
+          <h1>パズルに挑戦</h1>
+          <p>交互に駒を取り合うゲームで、勝負の行方を読み解こう。</p>
+        </div>
+        <Banner />
+      </section>
+      <div className="lobby">
+        <section className="panel">
+          <h2>
+            <b>01</b>ゲームを選ぶ
+          </h2>
+          <div className="games">
+            {gameList.map((g) => (
+              <button key={g} aria-pressed={s.game === g} onClick={() => change({ ...s, game: g })}>
+                {s.game === g && <Check size={18} />}
+                <Art game={g} />
+                {term(g)}
+              </button>
+            ))}
+          </div>
+          <div className="tutorial">
+            <button className="link" onClick={() => setStep(step ? 0 : 1)}>
+              <GraduationCap size={19} /> はじめての方へ ・ 遊び方 {step ? '−' : '＋'}
+            </button>
+            {step === 1 && (
+              <p>
+                2人で交互に駒を取り、最後の駒を取れば勝ちです。毒を取ると即負けです。
+                <br />
+                練習：残り1個。あなたの番です。
+                <button onClick={() => setStep(2)}>最後の1個を取る</button>
+              </p>
+            )}
+            {step === 2 && (
+              <p>
+                あなたの勝ち！
+                相手に手が残りません。お互いが最善の手を選ぶとき、今の手番の人が勝てるなら「必勝」、負けるなら「必敗」です。
+                <br />
+                盤面をタップして消える範囲を確認し、解答を確定しましょう。穴埋めでは相手が先に動きます。
+              </p>
+            )}
+          </div>
+        </section>
+        <section className="panel setup">
+          <h2>
+            <b>02</b>プレイ設定
+          </h2>
+          <div className="row">
+            <strong>モード</strong>
+            <div className="choices">
+              {modes.map((m, i) => {
+                const Icon = [GraduationCap, Clock, Heart][i]!
+                return (
+                  <button key={m} aria-pressed={s.mode === m} onClick={() => change({ ...s, mode: m })}>
+                    <Icon size={16} />
+                    {m}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <p className="description">
+            {s.mode === 'Practice'
+              ? '時間・ライフ無制限。ヒントを使って練習できます。'
+              : s.mode === 'Rush'
+                ? b.seconds + '秒で得点に挑戦。ライフは' + b.lives + '個。'
+                : 'ライフ' + b.lives + '個で挑戦。' + b.interval + '問正解ごとに難しくなります。'}
+          </p>
+          <div className="row">
+            <strong>問題</strong>
+            <div className="choices">
+              {(['mixed', ...formats] as const).map((f) => (
+                <button
+                  key={f}
+                  aria-pressed={s.format === f}
+                  onClick={() => change({ ...s, format: f })}
+                >
+                  {term(f)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="row">
+            <strong>部門</strong>
+            <div className="choices">
+              {(['Mental', 'Analysis'] as const).map((d) => (
+                <button
+                  key={d}
+                  aria-pressed={s.division === d}
+                  onClick={() => change({ ...s, division: d })}
+                >
+                  {term(d)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="description">
+            {s.division === 'Mental'
+              ? '駒が消える範囲だけを確認できます。'
+              : '仮に駒を取ったり、目印を付けたりできます。'}
+          </p>
+          <div className="row">
+            <strong>難易度</strong>
+            <div className="choices">
+              {levels.map((l, i) => (
+                <button
+                  key={l}
+                  aria-pressed={b.initial === i + 1}
+                  onClick={() => change({ ...s, balance: { ...b, initial: i + 1 } })}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <button className="primary" onClick={play}>
+            スタート <ArrowRight size={21} />
+          </button>
+        </section>
+      </div>
+    </>
+  )
+}
+
+const fields: [Exclude<keyof Balance, 'weights'>, string, number, number][] = [
+  ['seconds', 'Rush 秒数', 1, 1800],
+  ['lives', 'ライフ', 1, 99],
+  ['base', '基本点', 1, 10000],
+  ['penalty', '誤答減点 × 難度', 0, 10000],
+  ['bonus', 'コンボ増分 %', 0, 100],
+  ['cap', 'コンボ上限', 0, 100],
+  ['interval', '難度上昇間隔', 1, 100],
+  ['initial', '初期難度', 1, 5],
+]
+export function Tuner({ setup: s, change, back }: SettingsProps & { back: () => void }) {
+  const [draft, set] = useState(s)
+  const b = draft.balance
+  return (
+    <form
+      className="panel tune"
+      onSubmit={(e) => {
+        e.preventDefault()
+        change(draft)
+        back()
+      }}
+    >
+      <h2>Balance Tuner</h2>
+      <p>試遊用の暫定値です。設定は次のスタートから適用され、試遊記録に残ります。</p>
+      <div className="inputs">
+        {fields.map(([k, title, min, max]) => (
+          <label key={k}>
+            {title}
+            <input
+              type="number"
+              min={min}
+              max={max}
+              required
+              value={Number.isNaN(b[k]) ? '' : b[k]}
+              onChange={(e) => set({ ...draft, balance: { ...b, [k]: e.target.valueAsNumber } })}
+            />
+          </label>
+        ))}
+        <label>
+          問題形式
+          <select
+            value={draft.format}
+            onChange={(e) => set({ ...draft, format: e.target.value as Setup['format'] })}
+          >
+            {(['mixed', ...formats] as const).map((f) => (
+              <option key={f} value={f}>
+                {label(f, s.terms)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          試遊者ID（任意・匿名）
+          <input
+            maxLength={32}
+            value={draft.player}
+            onChange={(e) => set({ ...draft, player: e.target.value })}
+          />
+        </label>
+        <label>
+          経験レベル
+          <select
+            value={draft.experience}
+            onChange={(e) => set({ ...draft, experience: e.target.value })}
+          >
+            {['未回答', '初めて', '少し経験', '経験者'].map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <h3>難度モデルの重み</h3>
+      <p>比率で指定します。候補の中から目標難度に近い問題を優先します。</p>
+      {(['Mental', 'Analysis'] as const).map((d) => (
+        <fieldset key={d}>
+          <legend>{d}</legend>
+          <div className="inputs">
+            {['駒数', '選択肢', '構造', '解の希少性', '探索量（推定）', '定石の難しさ（推定）'].map(
+              (t, i) => (
+                <label key={i}>
+                  {t}
+                  <input
+                    required
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={Number.isNaN(b.weights[d][i]) ? '' : b.weights[d][i]}
+                    onChange={(e) =>
+                      set({
+                        ...draft,
+                        balance: {
+                          ...b,
+                          weights: {
+                            ...b.weights,
+                            [d]: b.weights[d].map((v, j) => (j === i ? e.target.valueAsNumber : v)),
+                          },
+                        },
+                      })
+                    }
+                  />
+                </label>
+              ),
+            )}
+            {!b.weights[d].some(Boolean) && <p role="alert">重みを1つ以上指定してください。</p>}
+          </div>
+        </fieldset>
+      ))}
+      <div className="actions">
+        <button type="button" onClick={() => set({ ...draft, balance: defaults, format: 'mixed' })}>
+          <RefreshCw size={16} />
+          初期値
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            if (e.currentTarget.form!.reportValidity()) download('tuner.json', draft)
+          }}
+        >
+          <Download size={16} />
+          JSON
+        </button>
+        <button disabled={Object.values(b.weights).some((w) => !w.some(Boolean))} className="primary">
+          適用して戻る
+        </button>
+      </div>
+    </form>
+  )
+}
