@@ -21,3 +21,6 @@ Ver.1.0 開発仕様書セット 改訂2（2026-12-16）
 本資料は設計文書。既存リポジトリの実装進捗は未確認。初回指示は `CODEX_FIRST_TASK.md`、早期試作指示は `CODEX_PUZZLE_PROTOTYPE.md` を参照。
 
 「必須」はVer.1の合意事項、「暫定」は実装時に検証・調整可能な設計値。「将来」はVer.1の対象外。文書間に矛盾があれば数学的定義はMATHEMATICAL_RULES、機能範囲はSPECIFICATION、画面はUI_UXを優先し、矛盾を報告する。
+
+## V0.P 試作版
+[試遊・テスト・公開準備の手順](docs/PROTOTYPE_RUNBOOK.md) を参照。ゲームバランスは試遊用の暫定設定です。
