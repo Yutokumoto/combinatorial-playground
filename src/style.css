@@ -1,0 +1,42 @@
+body {
+  background: #f9f3e7;
+  color: #422e23;
+  font:
+    1rem/1.8 system-ui,
+    sans-serif;
+  margin: 0;
+}
+main {
+  max-width: 30rem;
+  margin: 6vh auto;
+  padding: 1.25rem;
+  text-align: center;
+}
+small {
+  font-weight: bold;
+  letter-spacing: 0.1em;
+  color: #855125;
+}
+h1 {
+  font-size: clamp(1.4rem, 6vw, 2rem);
+}
+svg {
+  display: block;
+  background: #fffcf5;
+  border: 1px solid #e4d3b7;
+  border-radius: 1rem;
+  margin: 1.5rem auto;
+  width: 100%;
+}
+button {
+  font: inherit;
+  padding: 0.6rem 2rem;
+  border: none;
+  border-radius: 2rem;
+  color: white;
+  background: #305f50;
+  cursor: pointer;
+}
+button:hover {
+  background: #23463b;
+}
