@@ -10,7 +10,13 @@ import './app.css'
 
 export default function App() {
   const [screen, show] = useState<'home' | 'play' | 'logs' | 'tuner' | 'result'>('home')
-  const [setup, change] = useState(initial)
+  const [setup, change] = useState(() => {
+    try {
+      return { ...initial, instant: localStorage.getItem('playground.instant') === 'true' }
+    } catch {
+      return initial
+    }
+  })
   const [session, setSession] = useState<Session>()
   const [stored] = useState(() => {
     try {
@@ -21,7 +27,9 @@ export default function App() {
   })
   const [storageError, warn] = useState(!stored)
   const [logs, setLogs] = useState<Session[]>(stored ?? [])
-  useLayoutEffect(() => { window.scrollTo(0, 0) }, [screen])
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [screen])
   function play() {
     setSession(start(setup, matchMedia('(pointer: coarse)').matches ? 'touch' : 'pointer'))
     show('play')
@@ -89,11 +97,11 @@ export default function App() {
         {screen === 'tuner' && <Tuner setup={setup} change={change} back={home} />}
         {screen === 'logs' && <Logs logs={logs} />}
         {screen === 'play' && session && (
-          <Play key={session.id + ':' + session.entries.length} session={session} update={update} />
+          <Play key={session.id + ':' + session.level} session={session} update={update} />
         )}
         {screen === 'result' && session && <Results s={session} replay={play} back={home} />}
       </main>
-      <footer>Combinatorial Playground　 /　 V0.P 試作版</footer>
+      <footer>Combinatorial Playground　 /　 V0.P.1 試作版</footer>
     </>
   )
 }

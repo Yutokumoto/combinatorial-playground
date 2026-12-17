@@ -1,3 +1,4 @@
+import { Poset } from '../core/poset'
 import type { Entry, Session } from './session'
 import { games, formats } from './types'
 
@@ -5,6 +6,43 @@ const key = 'playground.trials.v1'
 // Stored results are for reporting only. Never send stored answers back to the solver.
 function isEntry(e: Entry) {
   const q = e?.question
+  if (
+    !Array.isArray(q?.variants) ||
+    !q.variants.length ||
+    q.variants.length > 32 ||
+    typeof q.rule !== 'string' ||
+    typeof q.parameter !== 'string'
+  )
+    return false
+  for (const v of q.variants) {
+    const b = v.board
+    if (typeof v.value !== 'string' || b.nodes.length > 64) return false
+    const p = new Poset(b)
+    if (b.piles) {
+      if (
+        !Array.isArray(b.piles) ||
+        b.piles.length > 16 ||
+        !b.piles.every(Array.isArray) ||
+        p.mask(b.piles.flat()) !== p.all
+      )
+        return false
+    }
+    if (q.game === 'chomp' && b.nodes.some((id) => !/^([1-9]\d?),([1-9]\d?)$/.test(id))) return false
+    if (
+      b.dividend !== undefined &&
+      (!Number.isInteger(b.dividend) || b.dividend < 1 || b.dividend > 360)
+    )
+      return false
+  }
+  const allowed = (a: string) =>
+    q.format === 'judge'
+      ? ['N', 'P'].includes(a)
+      : q.format === 'best'
+        ? q.variants[0]!.board.nodes.includes(a)
+        : q.variants.some((v) => v.value === a)
+  if (e.answer !== null && !allowed(e.answer)) return false
+  if (e.solution && (!Array.isArray(e.solution.answers) || !e.solution.answers.every(allowed)))
+    return false
   return (
     games.includes(q?.game) &&
     formats.includes(q?.format) &&
@@ -144,4 +182,17 @@ export function download(name: string, value: unknown) {
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+const bookmarks = 'playground.review.v1'
+export function loadBookmarks(): Entry[] {
+  const items = JSON.parse(localStorage.getItem(bookmarks) ?? '[]')
+  if (!Array.isArray(items) || !items.every(isEntry)) throw new Error('Invalid review')
+  return items
+}
+export function bookmark(entry: Entry) {
+  const rest = loadBookmarks().filter(
+    (e) => JSON.stringify(e.question) !== JSON.stringify(entry.question),
+  )
+  localStorage.setItem(bookmarks, JSON.stringify([entry, ...rest]))
 }

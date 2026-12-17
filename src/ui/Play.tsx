@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Heart, Lightbulb, Timer, Undo2 } from 'lucide-react'
 import { Poset } from '../core/poset'
-import { prepare, type Ready } from '../puzzle/client'
+import { PuzzleQueue, type Ready } from '../puzzle/client'
 import { record, trial, clock, type Session, type Entry } from '../puzzle/session'
 import { label, levels } from './labels'
 import { Board, pretty } from './Board'
@@ -21,11 +21,17 @@ export function answers(entry: Entry, session: Session) {
 
 type Props = { session: Session; update: (s: Session) => void }
 export function Play({ session: s, update }: Props) {
+  const [queue] = useState(() => new PuzzleQueue(s))
+  useEffect(() => () => queue.stop(), [queue])
+  return <Turn key={s.entries.length} queue={queue} session={s} update={update} />
+}
+
+function Turn({ session: s, queue, update }: Props & { queue: PuzzleQueue }) {
   const t = s.settings
-  const [ready, setReady] = useState<Ready>()
+  const [ready, setReady] = useState<Ready | undefined>(() => queue.peek())
   const [practice, setPractice] = useState<Session>()
   const started = useRef(performance.now())
-  const request = useRef(new AbortController())
+
   const fail = (error: unknown) =>
     update({
       ...s,
@@ -34,28 +40,18 @@ export function Play({ session: s, update }: Props) {
       finalWait: performance.now() - started.current,
     })
   useEffect(() => {
-    const controller = request.current
-    prepare(
-      {
-        seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
-        level: s.level,
-        mode: t.mode,
-        game: t.game,
-        format: t.format,
-        weights: t.balance.weights[t.division],
-        recent: s.entries.slice(-12).map((e) => e.question.id),
-      },
-      controller.signal,
-    )
+    queue
+      .take(s)
       .then((item) => {
-        if (!controller.signal.aborted) setReady(item)
+        if (!queue.cancelled) setReady(item)
       })
       .catch((error) => {
-        if (!controller.signal.aborted) fail(error)
+        if (!queue.cancelled) fail(error)
       })
-    return () => controller.abort()
   }, [])
-  useLayoutEffect(() => { window.scrollTo(0, 0) }, [practice, ready])
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [practice, ready])
   if (practice) {
     const last = practice.entries.at(-1)!
     return (
@@ -83,7 +79,7 @@ export function Play({ session: s, update }: Props) {
         <p role="status">問題を生成・検証しています…</p>
         <button
           onClick={() => {
-            request.current.abort()
+            queue.stop()
             update({ ...s, reason: 'cancel', finalWait: performance.now() - started.current })
           }}
         >
@@ -207,9 +203,36 @@ function Round({
       fail(e)
     }
   }
+  const judge = q.format === 'judge'
+  const hotkey = useEffectEvent((e: KeyboardEvent) => {
+    if (testing || !judge || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return
+    const key = e.key.toUpperCase()
+    if (key === 'P' || key === 'N') {
+      e.preventDefault()
+      void finish(key)
+    }
+  })
+  useEffect(() => {
+    window.addEventListener('keydown', hotkey)
+    return () => window.removeEventListener('keydown', hotkey)
+  }, [])
   const candidate = best ? selected : choice
   return (
-    <>
+    <div
+      className={'arena ' + (fill ? 'fill' : '') + (testing ? ' sandbox' : '')}
+      onClickCapture={(e) => {
+        // A second click can hit the next puzzle if the queue was already warm.
+        const repeatedTouch =
+          (e.nativeEvent as PointerEvent).pointerType === 'touch' &&
+          s.entries.length > 0 &&
+          performance.now() - shown.current < 150
+        if (
+          (e.detail > 1 || repeatedTouch) &&
+          (e.target as HTMLElement).closest('.answers button,.piece,.question button')
+        )
+          e.stopPropagation()
+      }}
+    >
       <div className="scorebar">
         <strong>第 {s.entries.length + 1} 問</strong>
         <span>{s.score} 点</span>
@@ -230,12 +253,16 @@ function Round({
           終了
         </button>
       </div>
-      {previous && t.mode !== 'Practice' && (
-        <div className="last" role="status">
+      {previous ? (
+        <div className={'last ' + previous.result} aria-live="polite">
           前の問題：
           {previous.result === 'skip' ? 'スキップ' : previous.result === 'correct' ? '正解' : '不正解'}　
           {previous.delta > 0 ? '+' : ''}
           {previous.delta} 点
+        </div>
+      ) : (
+        <div className="last">
+          {t.mode} ・ {term(t.division)}
         </div>
       )}
       <div className="round">
@@ -244,7 +271,7 @@ function Round({
             <strong>{term(q.game)}</strong> {levels[q.level - 1]} ・ {t.mode} ・ {term(t.division)}
           </div>
           <p>{q.rule} 最後の安全な駒を取れば勝ちです。</p>
-          {testing && <strong className="virtual">仮想盤面 ・ 解答には影響しません</strong>}
+
           <Board
             key={index}
             board={variant.board}
@@ -253,13 +280,18 @@ function Round({
             remaining={history.at(-1) ?? poset.all}
             selected={selected}
             marks={marks}
+            parameter={fill ? q : undefined}
             select={(id) => {
+              if (best && t.instant && !testing) {
+                void finish(id)
+                return
+              }
               if (selected && selected !== id) change(changes + 1)
               select(id === selected ? '' : id)
             }}
           />
           {t.division === 'Analysis' && (
-            <>
+            <div className="trial">
               {testing && (
                 <>
                   {(poison || history.at(-1) === 0n) && (
@@ -305,13 +337,19 @@ function Round({
               >
                 {testing ? '元の盤面に戻って解答' : '仮想盤面で試す'}
               </button>
-            </>
+            </div>
           )}
         </section>
         <section className="panel question">
           <div className="eyebrow">{term(q.format)}</div>
           <h2>
-            {best ? '勝てる手を1つ選ぼう' : fill ? '相手が必敗になる数は？' : '今の手番は必勝？ 必敗？'}
+            {testing
+              ? '仮想盤面 ・ 解答停止中'
+              : best
+                ? '勝てる手を1つ選ぼう'
+                : fill
+                  ? '相手が必敗になる数は？'
+                  : '今の手番は必勝？ 必敗？'}
           </h2>
           <p>
             {best
@@ -333,6 +371,10 @@ function Round({
                   disabled={testing}
                   aria-pressed={choice === v}
                   onClick={() => {
+                    if (judge) {
+                      void finish(v)
+                      return
+                    }
                     if (choice && choice !== v) change(changes + 1)
                     choose(v)
                     if (fill) {
@@ -346,10 +388,19 @@ function Round({
               ))}
             </div>
           )}
-          <button className="primary" disabled={!candidate || testing} onClick={() => finish(candidate)}>
-            {best && selected && !testing ? pretty(q.game, selected) + ' で解答' : '解答を確定'}
-            <ArrowRight size={18} />
-          </button>
+          {!judge && !(best && t.instant) && (
+            <button
+              className="primary"
+              disabled={!candidate || testing}
+              onClick={() => finish(candidate)}
+            >
+              {best && selected && !testing ? pretty(q.game, selected) + ' で解答' : '解答を確定'}
+              <ArrowRight size={18} />
+            </button>
+          )}
+          {best && t.instant && (
+            <strong className="instant">{testing ? '仮想盤面' : '駒を選ぶと即時解答'}</strong>
+          )}
           <div className="actions">
             {ready.hint && (
               <button className="link" onClick={help} disabled={hintStage === 2}>
@@ -364,6 +415,6 @@ function Round({
           {hint && <p role="status">{hint}</p>}
         </section>
       </div>
-    </>
+    </div>
   )
 }

@@ -1,5 +1,5 @@
 import { Poset, directSum, taggedId, type Relation } from '../core/poset'
-import type { Board, Game, Shape } from './types'
+import type { Board, Game, Shape, Preferences } from './types'
 
 export type Random = (size: number) => number
 export function seeded(seed: number): Random {
@@ -41,7 +41,7 @@ function sum(heaps: Board[]): Board {
   }
 }
 
-function chomp(rows: number[]): Board {
+export function chomp(rows: number[]): Board {
   const nodes: string[] = [],
     relations: Relation[] = []
   rows.forEach((length, y) => {
@@ -63,7 +63,14 @@ function divisor(nodes: string[]): Board {
   return { nodes, relations, poison: ['1'] }
 }
 
-export function build(game: Game, d: number, fill: boolean, r: Random): Shape {
+export function build(
+  game: Game,
+  d: number,
+  fill: boolean,
+  r: Random,
+  options: Preferences = {},
+  expand = false,
+): Shape {
   function make(
     rule: string,
     parameter: string,
@@ -78,10 +85,12 @@ export function build(game: Game, d: number, fill: boolean, r: Random): Shape {
   }
   switch (game) {
     case 'chomp': {
-      const width = 2 + r(2) + Math.floor(d / 2)
+      const wide = !fill && (d >= 3 || expand)
+      const width = wide ? 3 + r(2 + Math.min(d, 3)) : 2 + r(2) + Math.floor(d / 2)
       const rows = [width]
-      const count = 2 + r(1 + Math.ceil(d / 2))
-      while (rows.length < count) rows.push(1 + r(rows.at(-1)!))
+      const count = wide ? 3 + r(2 + Math.min(d - 1, 2)) : 2 + r(1 + Math.ceil(d / 2))
+      while (rows.length < count) rows.push(1 + r(wide ? width : rows.at(-1)!))
+      rows.sort((a, b) => b - a)
       const i = r(rows.length)
       const lo = rows[i + 1] ?? 1,
         hi = rows[i - 1] ?? Math.min(6, width + 2)
@@ -97,7 +106,7 @@ export function build(game: Game, d: number, fill: boolean, r: Random): Shape {
         12, 18, 20, 24, 28, 30, 36, 40, 42, 48, 54, 60, 66, 70, 72, 84, 90, 96, 108, 120, 144, 180, 210,
         240, 360,
       ]
-      const n = pool[Math.min(pool.length - 1, (d - 1) * 3 + r(10))]!
+      const n = expand ? pool[r(pool.length)]! : pool[Math.min(pool.length - 1, (d - 1) * 3 + r(10))]!
       const ids = range(n)
         .filter((k) => n % k === 0)
         .map(String)
@@ -107,11 +116,12 @@ export function build(game: Game, d: number, fill: boolean, r: Random): Shape {
         n + ' の約数から、選んだ数とその倍数を取ります。毒の 1 を取ると負け。',
         '残す約数の個数（小さい順）',
         fill ? counts : [counts[r(counts.length)]!],
-        (k) => divisor(ids.slice(0, k)),
+        (k) => ({ ...divisor(ids.slice(0, k)), dividend: n }),
       )
     }
     case 'general': {
-      const base = general(2 + d + r(3), r)
+      const base = general(2 + d + r(expand ? 5 : 3), r)
+      const rooted = options.structure === 'Rooted' || (options.structure === 'Mixed' && r(2) === 1)
       const peak = base.nodes.at(-1)!
       return make(
         '選んだ駒と、線を上にたどれる駒をすべて取ります。',
@@ -120,10 +130,12 @@ export function build(game: Game, d: number, fill: boolean, r: Random): Shape {
         (n) => {
           const extra = chain(n)
           return {
-            nodes: [...base.nodes, ...extra.nodes],
+            nodes: [...base.nodes, ...extra.nodes, ...(rooted ? ['R'] : [])],
+            poison: rooted && options.rootPoison ? ['R'] : [],
             relations: [
               ...base.relations,
               ...extra.relations,
+              ...(rooted ? [...base.nodes, ...extra.nodes].map((id) => ['R', id] as const) : []),
               ...(n ? [[String(n), peak] as const] : []),
             ],
           }
@@ -133,9 +145,9 @@ export function build(game: Game, d: number, fill: boolean, r: Random): Shape {
     case 'nim':
     case 'multi': {
       const nim = game === 'nim'
-      const count = nim ? 1 + r(2 + Math.floor(d / 2)) : 1 + r(1 + Math.floor(d / 3))
+      const count = nim ? 1 + r(expand ? 4 : 2 + Math.floor(d / 2)) : 1 + r(1 + Math.floor(d / 3))
       const heaps = range(count).map(() =>
-        nim ? chain(1 + r(d + 2)) : general(2 + r(2 + Math.floor(d / 2)), r),
+        nim ? chain(1 + r(d + (expand ? 4 : 2))) : general(2 + r(2 + Math.floor(d / 2)), r),
       )
       const max = d + 2
       return make(

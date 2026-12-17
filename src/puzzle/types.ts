@@ -7,7 +7,12 @@ export type Format = (typeof formats)[number]
 export type Mode = 'Practice' | 'Rush' | 'Survival'
 export type Division = 'Mental' | 'Analysis'
 export type Terms = '一般' | '併記' | '数学'
-export interface Setup {
+export interface Preferences {
+  structure?: 'Random' | 'Rooted' | 'Mixed'
+  rootPoison?: boolean
+  instant?: boolean
+}
+export interface Setup extends Preferences {
   mode: Mode
   division: Division
   terms: Terms
@@ -41,6 +46,9 @@ export const defaults: Balance = {
 }
 export const initial: Setup = {
   mode: 'Practice',
+  structure: 'Mixed',
+  rootPoison: true,
+  instant: false,
   division: 'Mental',
   terms: '一般',
   game: 'mixed',
@@ -49,7 +57,7 @@ export const initial: Setup = {
   experience: '未回答',
   balance: defaults,
 }
-export type Board = Definition & { piles?: string[][] }
+export type Board = Definition & { piles?: string[][]; dividend?: number }
 export interface Variant {
   value: string
   board: Board
@@ -72,8 +80,11 @@ export interface Solution {
   features: number[]
   estimate: number
   attempts: number
+  profile?: import('./classification').Profile
+  style?: string
 }
-export interface RequestSpec {
+export interface RequestSpec extends Preferences {
+  history?: { question: Question; profile?: import('./classification').Profile }[]
   seed: number
   level: number
   game: Setup['game']

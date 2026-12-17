@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, useLayoutEffect, useRef } from 'react'
 import { ZoomIn, ZoomOut } from 'lucide-react'
-import type { Poset } from '../core/poset'
-import type { Board as Shape, Game } from '../puzzle/types'
+import { Poset } from '../core/poset'
+import type { Board as Shape, Game, Question } from '../puzzle/types'
 
 function layout(board: Shape, game: Game, poset: Poset) {
   const points = new Map<string, { x: number; y: number }>()
@@ -75,7 +75,52 @@ export function pretty(game: Game, id: string) {
   return id
 }
 
+function highlights(q: Question, id: string, board: Shape) {
+  if (q.game === 'chomp') return id.startsWith(q.parameter.match(/\d+/)?.[0] + ',')
+  if (q.game === 'general') return /^\d+$/.test(id) || q.parameter.startsWith(id + ' ')
+  if (q.game === 'divisor') return id === board.nodes.at(-1) || !q.variants[0]!.board.nodes.includes(id)
+  return board.piles?.at(-1)?.includes(id)
+}
+
+export function Thumbnail({ board, game }: { board: Shape; game: Game }) {
+  const p = new Poset(board)
+  const { points, width, height } = layout(board, game, p)
+  return (
+    <svg aria-label="出題盤面" className="thumb" viewBox={'0 0 ' + width + ' ' + height}>
+      {game !== 'chomp' &&
+        game !== 'divisor' &&
+        p.covers.map(([a, b]) => (
+          <path
+            key={a + '-' + b}
+            d={path(points.get(a)!, points.get(b)!, points)}
+            fill="none"
+            stroke="#92704e"
+            strokeWidth={4}
+          />
+        ))}
+      {board.nodes.map((id) => {
+        const { x, y } = points.get(id)!
+        return (
+          <rect
+            key={id}
+            x={x - 19}
+            y={y - 19}
+            width={38}
+            height={38}
+            rx={game === 'chomp' ? 5 : 19}
+            fill={p.bit(id) & p.poison ? '#ae3728' : game === 'nim' ? '#177666' : '#985731'}
+          />
+        )
+      })}
+    </svg>
+  )
+}
+
 interface Props {
+  parameter?: Question | undefined
+  winners?: string[]
+  mine?: string | null
+
   board: Shape
   game: Game
   poset: Poset
@@ -85,24 +130,85 @@ interface Props {
   select: (id: string) => void
 }
 
-export function Board({ board, game, poset, remaining, selected, marks, select }: Props) {
-  const [zoom, setZoom] = useState(1)
+export function Board({
+  board,
+  game,
+  poset,
+  remaining,
+  selected,
+  marks,
+  select,
+  parameter,
+  winners,
+  mine,
+}: Props) {
+  const [magnify, setZoom] = useState(1)
+  const viewport = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ x: number; y: number; left: number; top: number; mouse: boolean } | null>(null)
+  const moved = useRef(false)
+  const [fit, setFit] = useState(1)
   const [hover, setHover] = useState('')
   const { points, width, height } = layout(board, game, poset)
+  useLayoutEffect(() => {
+    const box = viewport.current!
+    const observer = new ResizeObserver(() => {
+      setFit(
+        Math.max(
+          0.65,
+          Math.min(1.32, (box.clientWidth - 12) / (width + 12), (box.clientHeight - 12) / (height + 28)),
+        ),
+      )
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [width, height])
+  const zoom = Math.min(2.5, fit * magnify)
   const focus = hover && poset.bit(hover) & remaining ? hover : selected
   const preview = focus && points.has(focus) ? poset.up(poset.bit(focus)) & remaining : 0n
   const visible = (id: string) => !!(poset.bit(id) & remaining)
   return (
     <div className="boardArea">
       <div className="zoom">
-        <button aria-label="縮小" disabled={zoom <= 0.75} onClick={() => setZoom(zoom - 0.25)}>
+        <button aria-label="縮小" disabled={magnify <= 0.75} onClick={() => setZoom(magnify - 0.25)}>
           <ZoomOut size={16} />
         </button>
-        <button aria-label="拡大" disabled={zoom >= 2} onClick={() => setZoom(zoom + 0.25)}>
+        <button aria-label="拡大" disabled={zoom >= 2.5} onClick={() => setZoom(magnify + 0.5)}>
           <ZoomIn size={16} />
         </button>
       </div>
-      <div className="scroll">
+      <div
+        className="scroll"
+        ref={viewport}
+        onPointerDown={(e) => {
+          const box = e.currentTarget
+          moved.current = false
+          drag.current = {
+            x: e.clientX,
+            y: e.clientY,
+            mouse: e.pointerType === 'mouse',
+            left: box.scrollLeft,
+            top: box.scrollTop,
+          }
+        }}
+        onPointerMove={(e) => {
+          const start = drag.current
+          if (!start || !e.buttons) return
+          const dx = e.clientX - start.x,
+            dy = e.clientY - start.y
+          if (Math.hypot(dx, dy) > 8) moved.current = true
+          if (moved.current && start.mouse) e.currentTarget.scrollTo(start.left - dx, start.top - dy)
+        }}
+        onPointerUp={() => {
+          drag.current = null
+        }}
+        onPointerCancel={() => {
+          drag.current = null
+          moved.current = true
+        }}
+        onClickCapture={(e) => {
+          if (e.detail && moved.current) e.stopPropagation()
+        }}
+      >
         <div style={{ width: (width + 8) * zoom, height: (height + 28) * zoom, margin: 'auto' }}>
           <div className={'board ' + game} style={{ width, height, transform: 'scale(' + zoom + ')' }}>
             {game !== 'chomp' && game !== 'divisor' && (
@@ -134,6 +240,9 @@ export function Board({ board, game, poset, remaining, selected, marks, select }
                     style={{ left: x, top: y }}
                     className={[
                       'piece',
+                      parameter && highlights(parameter, id, board) ? 'target' : '',
+                      winners?.includes(id) ? 'winning' : '',
+                      mine === id ? 'mine' : '',
                       poison ? 'poison' : '',
                       preview & bit ? 'preview' : '',
                       selected === id ? 'picked' : '',
@@ -156,7 +265,11 @@ export function Board({ board, game, poset, remaining, selected, marks, select }
               )
             })}
             {board.piles?.map((pile, i) => (
-              <small key={i} style={{ left: pile.length ? points.get(pile[0]!)!.x : width - 30 }}>
+              <small
+                className={parameter && i === board.piles!.length - 1 ? 'target' : ''}
+                key={i}
+                style={{ left: pile.length ? points.get(pile[0]!)!.x : width - 30 }}
+              >
                 山{i + 1}
               </small>
             ))}

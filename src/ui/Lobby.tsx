@@ -12,6 +12,12 @@ interface SettingsProps {
 
 export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => void }) {
   const [step, setStep] = useState(0)
+  const [unsaved, setUnsaved] = useState(false)
+  const blocked =
+    s.game === 'general' &&
+    s.structure === 'Rooted' &&
+    !s.rootPoison &&
+    (s.format === 'completion' || (s.format === 'judge' && s.mode !== 'Practice'))
   const b = s.balance
   const term = (key: Parameters<typeof label>[0]) => label(key, s.terms)
   return (
@@ -41,6 +47,37 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
               </button>
             ))}
           </div>
+          {s.game === 'general' && (
+            <div className="structure">
+              <div className="choices">
+                {(['Random', 'Rooted', 'Mixed'] as const).map((structure) => (
+                  <button
+                    key={structure}
+                    aria-pressed={structure === s.structure}
+                    onClick={() => change({ ...s, structure })}
+                  >
+                    {structure}
+                  </button>
+                ))}
+              </div>
+              <p>
+                Random は一般形、Rooted は全ての駒の下に最小元 R があります。Mixed は両者を混ぜます。
+              </p>
+              {s.structure !== 'Random' && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={s.rootPoison}
+                    onChange={(e) => change({ ...s, rootPoison: e.target.checked })}
+                  />
+                  Rooted の最小元 R を毒にする
+                </label>
+              )}
+              {s.structure !== 'Random' && !s.rootPoison && (
+                <p>毒なし Rooted は常に必勝。競技の勝敗予想と穴埋めから除きます。</p>
+              )}
+            </div>
+          )}
           <div className="tutorial">
             <button className="link" onClick={() => setStep(step ? 0 : 1)}>
               <GraduationCap size={19} /> はじめての方へ ・ 遊び方 {step ? '−' : '＋'}
@@ -73,7 +110,17 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
               {modes.map((m, i) => {
                 const Icon = [GraduationCap, Clock, Heart][i]!
                 return (
-                  <button key={m} aria-pressed={s.mode === m} onClick={() => change({ ...s, mode: m })}>
+                  <button
+                    key={m}
+                    aria-pressed={s.mode === m}
+                    onClick={() =>
+                      change({
+                        ...s,
+                        mode: m,
+                        format: m !== 'Practice' && s.format === 'completion' ? 'mixed' : s.format,
+                      })
+                    }
+                  >
                     <Icon size={16} />
                     {m}
                   </button>
@@ -94,6 +141,7 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
               {(['mixed', ...formats] as const).map((f) => (
                 <button
                   key={f}
+                  disabled={s.mode !== 'Practice' && f === 'completion'}
                   aria-pressed={s.format === f}
                   onClick={() => change({ ...s, format: f })}
                 >
@@ -135,7 +183,32 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
               ))}
             </div>
           </div>
-          <button className="primary" onClick={play}>
+          <div className="row">
+            <strong>勝ち手</strong>
+            <div className="choices">
+              {['選択して確定', '即時解答'].map((name, i) => (
+                <button
+                  key={name}
+                  aria-pressed={!!s.instant === !!i}
+                  onClick={() => {
+                    change({ ...s, instant: !!i })
+                    try {
+                      localStorage.setItem('playground.instant', String(!!i))
+                      setUnsaved(false)
+                    } catch {
+                      setUnsaved(true)
+                    }
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="description">勝敗予想は即答（N / P キー対応）。穴埋めは練習専用です。</p>
+          {unsaved && <p role="alert">解答方式を端末に保存できません。</p>}
+          {blocked && <p role="alert">この条件では出題できません。毒ありか勝ち手を選択してください。</p>}
+          <button className="primary" onClick={play} disabled={blocked}>
             スタート <ArrowRight size={21} />
           </button>
         </section>
@@ -189,7 +262,7 @@ export function Tuner({ setup: s, change, back }: SettingsProps & { back: () => 
             onChange={(e) => set({ ...draft, format: e.target.value as Setup['format'] })}
           >
             {(['mixed', ...formats] as const).map((f) => (
-              <option key={f} value={f}>
+              <option key={f} value={f} disabled={draft.mode !== 'Practice' && f === 'completion'}>
                 {label(f, s.terms)}
               </option>
             ))}
@@ -216,37 +289,35 @@ export function Tuner({ setup: s, change, back }: SettingsProps & { back: () => 
         </label>
       </div>
       <h3>難度モデルの重み</h3>
-      <p>比率で指定します。候補の中から目標難度に近い問題を優先します。</p>
+      <p>試遊前の暫定モデルです。比率で指定します。候補の中から目標難度に近い問題を優先します。</p>
       {(['Mental', 'Analysis'] as const).map((d) => (
         <fieldset key={d}>
           <legend>{d}</legend>
           <div className="inputs">
-            {['駒数', '選択肢', '構造', '解の希少性', '探索量（推定）', '定石の難しさ（推定）'].map(
-              (t, i) => (
-                <label key={i}>
-                  {t}
-                  <input
-                    required
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={Number.isNaN(b.weights[d][i]) ? '' : b.weights[d][i]}
-                    onChange={(e) =>
-                      set({
-                        ...draft,
-                        balance: {
-                          ...b,
-                          weights: {
-                            ...b.weights,
-                            [d]: b.weights[d].map((v, j) => (j === i ? e.target.valueAsNumber : v)),
-                          },
+            {['駒数', '選択肢', '構造', '解の希少性', '推論の複雑さ', '必要知識'].map((t, i) => (
+              <label key={i}>
+                {t}
+                <input
+                  required
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={Number.isNaN(b.weights[d][i]) ? '' : b.weights[d][i]}
+                  onChange={(e) =>
+                    set({
+                      ...draft,
+                      balance: {
+                        ...b,
+                        weights: {
+                          ...b.weights,
+                          [d]: b.weights[d].map((v, j) => (j === i ? e.target.valueAsNumber : v)),
                         },
-                      })
-                    }
-                  />
-                </label>
-              ),
-            )}
+                      },
+                    })
+                  }
+                />
+              </label>
+            ))}
             {!b.weights[d].some(Boolean) && <p role="alert">重みを1つ以上指定してください。</p>}
           </div>
         </fieldset>

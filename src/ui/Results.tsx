@@ -4,7 +4,8 @@ import { csv, download, statistics } from '../puzzle/log'
 import type { Session, Entry } from '../puzzle/session'
 import { label, levels } from './labels'
 import { answers } from './Play'
-import { pretty } from './Board'
+import { pretty, Thumbnail } from './Board'
+import { Review, SavedReviews } from './Review'
 
 const end = {
   time: 'タイムアップ',
@@ -16,7 +17,12 @@ const end = {
 const status = { correct: '正解', wrong: '不正解', skip: 'スキップ', stop: '中断', time: '時間切れ' }
 const seconds = (n: number | null) => (n === null ? '—' : (n / 1000).toFixed(2) + '秒')
 const rate = (n: number | null) => (n === null ? '—' : n + '%')
-export function Results({ s, replay, back }: { s: Session; replay: () => void; back: () => void }) {
+export function Results({ s, replay, back }: { s: Session; replay?: () => void; back: () => void }) {
+  const [review, open] = useState<Entry>()
+  const [filter, setFilter] = useState('all')
+  const [min, setMin] = useState(0)
+  if (!s.reason) return null
+  if (review) return <Review entry={review} back={() => open(undefined)} />
   const stats = statistics(s.entries)
   return (
     <section className="panel result">
@@ -32,13 +38,35 @@ export function Results({ s, replay, back }: { s: Session; replay: () => void; b
         正答率 {rate(stats.accuracy)}　平均 {seconds(stats.mean)}　スキップ {stats.skips} 回
       </p>
       <div className="actions">
-        <button onClick={back}>設定に戻る</button>
-        <button className="primary" onClick={replay}>
-          <RotateCcw size={17} />
-          もう一度
-        </button>
+        <button onClick={back}>{replay ? '設定に戻る' : '履歴に戻る'}</button>
+        {replay && (
+          <button className="primary" onClick={replay}>
+            <RotateCcw size={17} />
+            もう一度
+          </button>
+        )}
       </div>
       <h3>解答の振り返り</h3>
+      <div className="actions">
+        <select aria-label="判定で絞り込み" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="all">全問題</option>
+          {Object.entries(status).map(([key, value]) => (
+            <option key={key} value={key}>
+              {value}
+            </option>
+          ))}
+        </select>
+        <label>
+          解答時間（秒以上）
+          <input
+            type="number"
+            min="0"
+            step=".1"
+            value={min || ''}
+            onChange={(e) => setMin(Number(e.target.value))}
+          />
+        </label>
+      </div>
       <div className="scroll">
         <table>
           <thead>
@@ -49,26 +77,37 @@ export function Results({ s, replay, back }: { s: Session; replay: () => void; b
             </tr>
           </thead>
           <tbody>
-            {s.entries.map((e, i) => (
-              <tr key={i}>
-                <td>
-                  {i + 1}. {label(e.question.game, s.settings.terms)}
-                </td>
-                <td>{status[e.result]}</td>
-                <td>
-                  {e.answer === null
-                    ? '—'
-                    : e.question.format === 'judge'
-                      ? label(e.answer as 'N' | 'P', s.settings.terms)
-                      : e.question.format === 'best'
-                        ? pretty(e.question.game, e.answer)
-                        : e.answer}
-                </td>
-                <td>{answers(e, s) ?? '—'}</td>
-                <td>{seconds(e.elapsed)}</td>
-                <td>{e.delta}</td>
-              </tr>
-            ))}
+            {s.entries.map(
+              (e, i) =>
+                (filter === 'all' || e.result === filter) &&
+                e.elapsed >= min * 1000 && (
+                  <tr key={i}>
+                    <td>
+                      <button
+                        className="openReview"
+                        onClick={() => open(e)}
+                        aria-label={'第' + (i + 1) + '問の詳細レビュー'}
+                      >
+                        <Thumbnail game={e.question.game} board={e.question.variants[0]!.board} />
+                        {i + 1}. {label(e.question.game, s.settings.terms)}
+                      </button>
+                    </td>
+                    <td>{status[e.result]}</td>
+                    <td>
+                      {e.answer === null
+                        ? '—'
+                        : e.question.format === 'judge'
+                          ? label(e.answer as 'N' | 'P', s.settings.terms)
+                          : e.question.format === 'best'
+                            ? pretty(e.question.game, e.answer)
+                            : e.answer}
+                    </td>
+                    <td>{replay ? (answers(e, s) ?? '詳細で再解析') : '詳細で再解析'}</td>
+                    <td>{seconds(e.elapsed)}</td>
+                    <td>{e.delta}</td>
+                  </tr>
+                ),
+            )}
           </tbody>
         </table>
       </div>
@@ -86,6 +125,10 @@ const groups: Record<string, (e: Entry, s: Session) => string> = {
 }
 export function Logs({ logs }: { logs: Session[] }) {
   const [group, set] = useState('ゲーム')
+  const [selected, choose] = useState<Session>()
+  const [saved, open] = useState<Entry>()
+  if (saved) return <Review entry={saved} back={() => open(undefined)} />
+  if (selected) return <Results s={selected} back={() => choose(undefined)} />
   const by = new Map<string, Entry[]>()
   for (const s of logs)
     for (const e of s.entries) {
@@ -96,6 +139,17 @@ export function Logs({ logs }: { logs: Session[] }) {
   return (
     <section className="panel result">
       <h2>試遊記録</h2>
+      <SavedReviews open={open} />
+      <details>
+        <summary>過去の盤面を振り返る</summary>
+        {logs
+          .filter((s) => s.reason)
+          .map((s) => (
+            <button key={s.id} onClick={() => choose(s)}>
+              {new Date(s.created).toLocaleString('ja-JP')} ・ {s.settings.mode} ・ {s.entries.length}問
+            </button>
+          ))}
+      </details>
       <p>この端末の直近100回まで保存。正答率と時間は解答を確定した問題のみ集計します。</p>
       <p>
         {logs.length} セッション　問題不足・計算エラー{' '}
