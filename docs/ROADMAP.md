@@ -8,7 +8,7 @@
 |---|---|---|
 | V0.1 Mathematical Core | core、Poset、毒元、直和、参照SG/P-N、高速解析 | T1の該当数学テスト成功、ビルド/型検査 |
 | V0.P.1 | Quality & UX | 固定操作、生成品質と復習の検証 |
-| V0.P.2 | Competition | 進行・採点・競技制約の検証 |
+| V0.P.2 | [Competition 2a〜2d](COMPETITION.md) | 形式・進行・採点・競技制約・探索木・固定問題の再開を検証 |
 | V0.P.3 | Learning & Collection | 学習・図鑑・復習履歴の検証 |
 | V0.2 Playable Game | Random/Mixed、複数山、CPU/ローカル/Solo、Classic基本画面 | 実際に対戦可能、厳密CPU、解析初期非表示、試遊可能 |
 | V0.3 Game Library | Chomp、Divisor、Nim、全表示形式、生成器 | 同型対応と表示切替検証 |

@@ -1,8 +1,9 @@
+import { valid } from './answers'
 import { Poset } from '../core/poset'
 import type { Entry, Session } from './session'
 import { games, formats } from './types'
 
-const key = 'playground.trials.v1'
+const key = 'playground.trials.v2'
 // Stored results are for reporting only. Never send stored answers back to the solver.
 function isEntry(e: Entry) {
   const q = e?.question
@@ -34,15 +35,19 @@ function isEntry(e: Entry) {
     )
       return false
   }
-  const allowed = (a: string) =>
-    q.format === 'judge'
-      ? ['N', 'P'].includes(a)
-      : q.format === 'best'
-        ? q.variants[0]!.board.nodes.includes(a)
-        : q.variants.some((v) => v.value === a)
-  if (e.answer !== null && !allowed(e.answer)) return false
-  if (e.solution && (!Array.isArray(e.solution.answers) || !e.solution.answers.every(allowed)))
-    return false
+  if (e.answer !== null && (typeof e.answer !== 'string' || !valid(q, e.answer))) return false
+  if (e.solution) {
+    const a = e.solution.answers
+    if (!Array.isArray(a) || !a.every((x) => typeof x === 'string')) return false
+    if (
+      q.format === 'all'
+        ? !valid(q, JSON.stringify(a))
+        : q.format === 'piles'
+          ? !valid(q, a.join(','))
+          : !a.every((x) => valid(q, x))
+    )
+      return false
+  }
   return (
     games.includes(q?.game) &&
     formats.includes(q?.format) &&
@@ -57,7 +62,7 @@ function isEntry(e: Entry) {
   )
 }
 
-export function loadLogs(): Session[] {
+function read(key: string): Session[] {
   const data: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
   if (
     !Array.isArray(data) ||
@@ -75,10 +80,13 @@ export function loadLogs(): Session[] {
     throw new Error('試遊記録の形式が不正です')
   return data
 }
+export function loadLogs() {
+  return [...read(key), ...read('playground.trials.v1')]
+}
 export function saveLog(session: Session) {
-  const logs = [session, ...loadLogs().filter((s) => s.id !== session.id)].slice(0, 100)
+  const logs = [session, ...read(key).filter((s) => s.id !== session.id)].slice(0, 100)
   localStorage.setItem(key, JSON.stringify(logs))
-  return logs
+  return [...logs, ...read('playground.trials.v1')]
 }
 
 export function statistics(entries: Entry[]) {

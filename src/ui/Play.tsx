@@ -1,13 +1,18 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Heart, Lightbulb, Timer, Undo2 } from 'lucide-react'
+import { ArrowRight, Heart, Lightbulb, Timer } from 'lucide-react'
+import { ExpandedAnswer, Breakdown, moves } from './Answer'
+import { numeric, valid, selection, toggle } from '../puzzle/answers'
 import { Poset } from '../core/poset'
 import { PuzzleQueue, type Ready } from '../puzzle/client'
-import { record, trial, clock, type Session, type Entry } from '../puzzle/session'
+import { record, clock, type Session, type Entry } from '../puzzle/session'
 import { label, levels } from './labels'
+import { Workspace } from './Workspace'
+import { createTree, type Tree } from '../puzzle/manual'
 import { Board, pretty } from './Board'
 
 export function answers(entry: Entry, session: Session) {
   const q = entry.question
+  if (q.format === 'all' && entry.solution) return moves(q, entry.solution.answers)
   return entry.solution?.answers
     .map((a) =>
       q.format === 'judge'
@@ -64,6 +69,9 @@ function Turn({ session: s, queue, update }: Props & { queue: PuzzleQueue }) {
           {(last.elapsed / 1000).toFixed(1)} 秒 ・ {last.delta > 0 ? '+' : ''}
           {last.delta} 点
         </p>
+        {last.solution && (
+          <Breakdown q={last.question} value={last.answer} answers={last.solution.answers} />
+        )}
         <button className="primary" onClick={() => update(practice)}>
           次の問題へ <ArrowRight />
         </button>
@@ -117,9 +125,8 @@ function Round({
   const [choice, choose] = useState('')
   const [selected, select] = useState('')
   const [testing, test] = useState(false)
-  const [history, track] = useState<bigint[]>([])
-  const [marks, mark] = useState<string[]>([])
-  const [poison, lost] = useState(false)
+  const removed = useState(false)
+  const [tree, setTree] = useState<Tree>()
   const [trials, count] = useState(0)
   const [changes, change] = useState(0)
   const [hint, setHint] = useState('')
@@ -167,19 +174,6 @@ function Round({
     return () => clearInterval(id)
   }, [s, t.mode])
 
-  function reset() {
-    track([])
-    lost(false)
-    mark([])
-    select('')
-  }
-  function simulate() {
-    const next = trial(t.division, poset, history, selected)
-    if (next) track(next)
-    else lost(true)
-    count(trials + 1)
-    select('')
-  }
   async function help() {
     if (!ready.hint || locked.current) return
     if (!hintStage) {
@@ -197,6 +191,8 @@ function Round({
       const { answers } = await ready.hint()
       setStage(2)
       if (best) setHint('勝ち手の例：' + pretty(q.game, answers[0]!))
+      else if (q.format === 'all') setHint('正解：' + moves(q, answers))
+      else if (numeric(q.format)) setHint('正解：' + answers.join('、'))
       else if (fill) setHint('正解の例：' + answers[0])
       else setHint('最善で進めると ' + term(answers[0] as 'P' | 'N'))
     } catch (e) {
@@ -240,7 +236,7 @@ function Round({
         {t.mode !== 'Practice' && (
           <span>
             <Heart fill="currentColor" color="#c75637" size={17} />
-            {s.lives}
+            {s.lives || '∞'}
           </span>
         )}
         {t.mode === 'Rush' && (
@@ -272,72 +268,58 @@ function Round({
           </div>
           <p>{q.rule} 最後の安全な駒を取れば勝ちです。</p>
 
-          <Board
-            key={index}
-            board={variant.board}
-            game={q.game}
-            poset={poset}
-            remaining={history.at(-1) ?? poset.all}
-            selected={selected}
-            marks={marks}
-            parameter={fill ? q : undefined}
-            select={(id) => {
-              if (best && t.instant && !testing) {
-                void finish(id)
-                return
-              }
-              if (selected && selected !== id) change(changes + 1)
-              select(id === selected ? '' : id)
-            }}
-          />
-          {t.division === 'Analysis' && (
-            <div className="trial">
-              {testing && (
-                <>
-                  {(poison || history.at(-1) === 0n) && (
-                    <p>{poison ? '毒を取ったので負けです' : '最後の駒を取りました'}</p>
-                  )}
-                  <div className="actions">
-                    <button disabled={!selected || poison} onClick={simulate}>
-                      仮に取る
-                    </button>
-                    <button
-                      disabled={!selected}
-                      onClick={() =>
-                        mark(
-                          marks.includes(selected)
-                            ? marks.filter((m) => m !== selected)
-                            : [...marks, selected],
-                        )
-                      }
-                    >
-                      目印
-                    </button>
-                    <button
-                      disabled={!history.length && !poison}
-                      onClick={() => {
-                        if (poison) lost(false)
-                        else track(history.slice(0, -1))
-                        select('')
-                      }}
-                    >
-                      <Undo2 size={15} />
-                      戻す
-                    </button>
-                    <button onClick={reset}>リセット</button>
-                  </div>
-                </>
-              )}
-              <button
-                className="link"
-                onClick={() => {
-                  reset()
-                  test(!testing)
+          {testing && tree && t.division === 'Analysis' ? (
+            <Workspace
+              removed={removed}
+              board={variant.board}
+              game={q.game}
+              p={poset}
+              tree={tree}
+              set={setTree}
+              leave={() => test(false)}
+              onMove={() => count(trials + 1)}
+            />
+          ) : (
+            <>
+              <Board
+                key={index}
+                board={variant.board}
+                game={q.game}
+                poset={poset}
+                remaining={poset.all}
+                removed={removed}
+                selected={selected}
+                marks={[]}
+                chosen={!testing && q.format === 'all' ? selection(choice) : []}
+                parameter={fill ? q : undefined}
+                select={(id) => {
+                  if (!testing && q.format === 'all') {
+                    if (choice) change(changes + 1)
+                    choose(toggle(choice, id))
+                    return
+                  }
+                  if (best && t.instant && !testing) {
+                    void finish(id)
+                    return
+                  }
+                  if (selected && selected !== id) change(changes + 1)
+                  select(id === selected ? '' : id)
                 }}
-              >
-                {testing ? '元の盤面に戻って解答' : '仮想盤面で試す'}
-              </button>
-            </div>
+              />
+              {t.division === 'Analysis' && (
+                <div className="trial">
+                  <button
+                    className="link"
+                    onClick={() => {
+                      setTree(tree ?? createTree(poset))
+                      test(true)
+                    }}
+                  >
+                    仮想盤面で試す
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
         <section className="panel question">
@@ -345,25 +327,36 @@ function Round({
           <h2>
             {testing
               ? '仮想盤面 ・ 解答停止中'
-              : best
-                ? '勝てる手を1つ選ぼう'
-                : fill
-                  ? '相手が必敗になる数は？'
-                  : '今の手番は必勝？ 必敗？'}
+              : q.format === 'all'
+                ? '勝ち手をすべて選ぼう'
+                : numeric(q.format)
+                  ? poset.poison
+                    ? '安全部分のGrundy数'
+                    : term(q.format)
+                  : best
+                    ? '勝てる手を1つ選ぼう'
+                    : fill
+                      ? '相手が必敗になる数は？'
+                      : '今の手番は必勝？ 必敗？'}
           </h2>
           <p>
-            {best
-              ? 'あなたが先手です。盤面で駒を選んでください。'
-              : fill
-                ? '相手が先手です。ほかの部分を固定したまま、候補を選んで盤面を完成させましょう。'
-                : 'お互いが最善の手を選ぶとき、今の手番の人はどうなりますか？'}
+            {q.format === 'all'
+              ? 'もう一度押すと選択を解除できます。'
+              : numeric(q.format)
+                ? '0以上の整数で解答。値の大小は強さを表しません。'
+                : best
+                  ? 'あなたが先手です。盤面で駒を選んでください。'
+                  : fill
+                    ? '相手が先手です。ほかの部分を固定したまま、候補を選んで盤面を完成させましょう。'
+                    : 'お互いが最善の手を選ぶとき、今の手番の人はどうなりますか？'}
           </p>
           {fill && (
             <strong>
               {q.parameter}（表示中：{variant.value}）
             </strong>
           )}
-          {!best && (
+          <ExpandedAnswer q={q} value={choice} set={choose} disabled={testing} />
+          {(judge || fill) && (
             <div className="answers">
               {(fill ? q.variants.map((v) => v.value) : ['N', 'P']).map((v, i) => (
                 <button
@@ -378,7 +371,10 @@ function Round({
                     if (choice && choice !== v) change(changes + 1)
                     choose(v)
                     if (fill) {
-                      reset()
+                      if (i !== index) {
+                        setTree(undefined)
+                        select('')
+                      }
                       setIndex(i)
                     }
                   }}
@@ -391,7 +387,7 @@ function Round({
           {!judge && !(best && t.instant) && (
             <button
               className="primary"
-              disabled={!candidate || testing}
+              disabled={!valid(q, candidate) || testing}
               onClick={() => finish(candidate)}
             >
               {best && selected && !testing ? pretty(q.game, selected) + ' で解答' : '解答を確定'}
@@ -409,7 +405,7 @@ function Round({
               </button>
             )}
             <button className="link" onClick={() => finish(null)}>
-              スキップ{t.mode !== 'Practice' ? '（−1 ライフ）' : ''}
+              スキップ{t.mode !== 'Practice' && s.lives ? '（−1 ライフ）' : ''}
             </button>
           </div>
           {hint && <p role="status">{hint}</p>}

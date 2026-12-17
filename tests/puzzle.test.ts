@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Poset } from '../src/core/poset'
 import { reference } from '../src/analysis/reference'
 import { generate, verify } from '../src/puzzle/generator'
-import { defaults, formats, games, initial, type RequestSpec } from '../src/puzzle/types'
+import { defaults, games, initial, type RequestSpec } from '../src/puzzle/types'
 import { clock, start, record, trial } from '../src/puzzle/session'
 import { statistics, csv } from '../src/puzzle/log'
 
@@ -18,7 +18,7 @@ const req: RequestSpec = {
 
 describe('certified questions', () => {
   for (const game of games)
-    for (const format of formats)
+    for (const format of ['judge', 'best', 'completion'] as const)
       it(game + ' ' + format, () => {
         const spec = { ...req, game, format }
         const { question: q, solution } = generate(spec)

@@ -3,6 +3,9 @@ import { Download, RotateCcw } from 'lucide-react'
 import { csv, download, statistics } from '../puzzle/log'
 import type { Session, Entry } from '../puzzle/session'
 import { label, levels } from './labels'
+import { comparison, summary } from '../puzzle/records'
+import { selection } from '../puzzle/answers'
+import { moves } from './Answer'
 import { answers } from './Play'
 import { pretty, Thumbnail } from './Board'
 import { Review, SavedReviews } from './Review'
@@ -17,7 +20,64 @@ const end = {
 const status = { correct: '正解', wrong: '不正解', skip: 'スキップ', stop: '中断', time: '時間切れ' }
 const seconds = (n: number | null) => (n === null ? '—' : (n / 1000).toFixed(2) + '秒')
 const rate = (n: number | null) => (n === null ? '—' : n + '%')
-export function Results({ s, replay, back }: { s: Session; replay?: () => void; back: () => void }) {
+function Performance({ s, logs }: { s: Session; logs: Session[] }) {
+  const { wrong, peak, median, level, groups } = summary(s)
+  const record = comparison(s, logs)
+  const best = record?.best
+  return (
+    <>
+      <p>
+        誤答 {wrong} ・ 最高 {peak} コンボ ・ 中央値 {seconds(median)} ・ 到達 Lv.{level ?? '—'}
+      </p>
+      {record && (
+        <div className="personal">
+          <strong>
+            {best?.id === s.id
+              ? best.previous === null
+                ? '初記録'
+                : '自己ベスト更新！ 前回 ' + best.previous + ' 点'
+              : best
+                ? '自己ベスト ' + best.score + ' 点'
+                : '同条件の記録'}
+          </strong>
+          <details>
+            <summary>同じ条件の推移（{record.runs.length}回）</summary>
+            <p>
+              {s.settings.mode} ・ {label(s.settings.game, '一般')} ・ {label(s.settings.format, '一般')}{' '}
+              ・ {s.settings.division} ・ 開始 Lv.{s.settings.balance.initial}
+            </p>
+            {record.runs.map((r) => (
+              <p key={r.id}>
+                {new Date(r.created).toLocaleString('ja-JP')}　{r.score} 点 ／ {rate(r.accuracy)} ／ 平均{' '}
+                {seconds(r.mean)} ／ 中央値 {seconds(r.median)}
+              </p>
+            ))}
+          </details>
+        </div>
+      )}
+      <details>
+        <summary>ゲーム・形式ごとの成績</summary>
+        {groups.map((g) => (
+          <p key={g.key}>
+            {label(g.key as Parameters<typeof label>[0], '一般')}　{g.correct}/{g.n} 問 ・{' '}
+            {rate(g.accuracy)} ・ 平均 {seconds(g.mean)} ・ スキップ {g.skips}
+          </p>
+        ))}
+      </details>
+    </>
+  )
+}
+export function Results({
+  s,
+  replay,
+  back,
+  logs,
+}: {
+  s: Session
+  replay?: () => void
+  back: () => void
+  logs: Session[]
+}) {
   const [review, open] = useState<Entry>()
   const [filter, setFilter] = useState('all')
   const [min, setMin] = useState(0)
@@ -37,6 +97,7 @@ export function Results({ s, replay, back }: { s: Session; replay?: () => void; 
       <p>
         正答率 {rate(stats.accuracy)}　平均 {seconds(stats.mean)}　スキップ {stats.skips} 回
       </p>
+      <Performance s={s} logs={logs} />
       <div className="actions">
         <button onClick={back}>{replay ? '設定に戻る' : '履歴に戻る'}</button>
         {replay && (
@@ -100,7 +161,9 @@ export function Results({ s, replay, back }: { s: Session; replay?: () => void; 
                           ? label(e.answer as 'N' | 'P', s.settings.terms)
                           : e.question.format === 'best'
                             ? pretty(e.question.game, e.answer)
-                            : e.answer}
+                            : e.question.format === 'all'
+                              ? moves(e.question, selection(e.answer))
+                              : e.answer}
                     </td>
                     <td>{replay ? (answers(e, s) ?? '詳細で再解析') : '詳細で再解析'}</td>
                     <td>{seconds(e.elapsed)}</td>
@@ -128,7 +191,7 @@ export function Logs({ logs }: { logs: Session[] }) {
   const [selected, choose] = useState<Session>()
   const [saved, open] = useState<Entry>()
   if (saved) return <Review entry={saved} back={() => open(undefined)} />
-  if (selected) return <Results s={selected} back={() => choose(undefined)} />
+  if (selected) return <Results logs={logs} s={selected} back={() => choose(undefined)} />
   const by = new Map<string, Entry[]>()
   for (const s of logs)
     for (const e of s.entries) {
@@ -147,10 +210,11 @@ export function Logs({ logs }: { logs: Session[] }) {
           .map((s) => (
             <button key={s.id} onClick={() => choose(s)}>
               {new Date(s.created).toLocaleString('ja-JP')} ・ {s.settings.mode} ・ {s.entries.length}問
+              ・ {s.score}点
             </button>
           ))}
       </details>
-      <p>この端末の直近100回まで保存。正答率と時間は解答を確定した問題のみ集計します。</p>
+      <p>新版の直近100回と旧履歴をこの端末に保存。正答率と時間は解答を確定した問題のみ集計します。</p>
       <p>
         {logs.length} セッション　問題不足・計算エラー{' '}
         {logs.filter((s) => s.reason === 'shortage').length} 回

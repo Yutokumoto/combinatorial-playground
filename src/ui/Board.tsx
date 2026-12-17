@@ -1,5 +1,6 @@
 import { useState, useLayoutEffect, useRef } from 'react'
 import { ZoomIn, ZoomOut } from 'lucide-react'
+import { divisors } from '../puzzle/boards'
 import { Poset } from '../core/poset'
 import type { Board as Shape, Game, Question } from '../puzzle/types'
 
@@ -116,10 +117,14 @@ export function Thumbnail({ board, game }: { board: Shape; game: Game }) {
   )
 }
 
+export type RemovedDisplay = [boolean, (visible: boolean) => void]
 interface Props {
+  removed?: RemovedDisplay | undefined
   parameter?: Question | undefined
   winners?: string[]
   mine?: string | null
+  chosen?: string[]
+  symbols?: Record<string, string>
 
   board: Shape
   game: Game
@@ -141,6 +146,9 @@ export function Board({
   parameter,
   winners,
   mine,
+  chosen = [],
+  symbols = {},
+  removed,
 }: Props) {
   const [magnify, setZoom] = useState(1)
   const viewport = useRef<HTMLDivElement>(null)
@@ -148,7 +156,10 @@ export function Board({
   const moved = useRef(false)
   const [fit, setFit] = useState(1)
   const [hover, setHover] = useState('')
-  const { points, width, height } = layout(board, game, poset)
+  const fallback = useState(false)
+  const [ghosts, showGhosts] = removed ?? fallback
+  const ids = game === 'divisor' && board.dividend ? divisors(board.dividend) : board.nodes
+  const { points, width, height } = layout(ghosts ? { ...board, nodes: ids } : board, game, poset)
   useLayoutEffect(() => {
     const box = viewport.current!
     const observer = new ResizeObserver(() => {
@@ -168,6 +179,19 @@ export function Board({
   const visible = (id: string) => !!(poset.bit(id) & remaining)
   return (
     <div className="boardArea">
+      {game === 'divisor' && board.dividend && (
+        <div className="divisorTitle">
+          <strong>
+            {board.dividend}の約数ゲーム — {ids.length === board.nodes.length ? '初期局面' : '途中局面'}
+          </strong>
+          <span>
+            残り{poset.ids(remaining).length}個 / 全{ids.length}個
+          </span>
+          <button aria-pressed={ghosts} onClick={() => showGhosts(!ghosts)}>
+            除去済み{ghosts ? 'を隠す' : 'を表示'}
+          </button>
+        </div>
+      )}
       <div className="zoom">
         <button aria-label="縮小" disabled={magnify <= 0.75} onClick={() => setZoom(magnify - 0.25)}>
           <ZoomOut size={16} />
@@ -229,6 +253,23 @@ export function Board({
                 })}
               </svg>
             )}
+            {ghosts &&
+              ids.map((id) => {
+                const before = !board.nodes.includes(id)
+                if (!before && visible(id)) return null
+                const { x, y } = points.get(id)!
+                return (
+                  <span
+                    key={id}
+                    aria-label={(before ? '出題前に除去 ' : '仮に除去 ') + id}
+                    className={'ghost' + (before ? '' : ' temporary')}
+                    style={{ left: x, top: y }}
+                  >
+                    {before ? '' : '仮'}
+                    {id}
+                  </span>
+                )
+              })}
             {board.nodes.map((id) => {
               const { x, y } = points.get(id)!
               const bit = poset.bit(id)
@@ -245,11 +286,14 @@ export function Board({
                       mine === id ? 'mine' : '',
                       poison ? 'poison' : '',
                       preview & bit ? 'preview' : '',
+                      chosen.includes(id) ? 'chosen' : '',
                       selected === id ? 'picked' : '',
                       marks.includes(id) ? 'marked' : '',
                     ].join(' ')}
+                    data-mark={symbols[id]}
+                    aria-description={symbols[id]}
                     aria-label={(poison ? '毒 ' : '') + pretty(game, id)}
-                    aria-pressed={id === selected}
+                    aria-pressed={id === selected || chosen.includes(id)}
                     onPointerEnter={(e) => {
                       if (e.pointerType === 'mouse') setHover(id)
                     }}

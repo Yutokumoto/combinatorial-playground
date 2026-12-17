@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight, Check, Clock, GraduationCap, Heart, RefreshCw, Download } from 'lucide-react'
-import { defaults, formats, type Balance, type Setup } from '../puzzle/types'
+import { presets, type RushSettings, defaults, formats, type Balance, type Setup } from '../puzzle/types'
+import { supports, numeric } from '../puzzle/answers'
 import { download } from '../puzzle/log'
 import { Art, Banner } from './Art'
 import { label, gameList, levels, modes } from './labels'
@@ -10,14 +11,92 @@ interface SettingsProps {
   change: (s: Setup) => void
 }
 
+function RushOptions({ setup: s, change }: SettingsProps) {
+  const b = s.balance
+  const settings: RushSettings = s.rush ?? {
+    seconds: b.seconds,
+    lives: b.lives,
+    preset: b.seconds === 120 && b.lives === 3 ? 'Standard' : 'Custom',
+    fixed: false,
+  }
+  const update = (rush: RushSettings) => change({ ...s, rush })
+  const custom = settings.preset === 'Custom'
+  return (
+    <div className="rushOptions">
+      <div className="choices">
+        {(['Blitz', 'Standard', 'Marathon', 'Custom'] as const).map((preset, i) => (
+          <button
+            key={preset}
+            aria-pressed={settings.preset === preset}
+            onClick={() =>
+              update(
+                preset === 'Custom'
+                  ? {
+                      ...settings,
+                      preset,
+                      seconds: [60, 120, 300].includes(settings.seconds) ? settings.seconds : 120,
+                      lives: [0, 1, 3, 5].includes(settings.lives) ? settings.lives : 3,
+                    }
+                  : { ...presets[preset], preset, fixed: false },
+              )
+            }
+          >
+            {preset}
+            <small>{['60秒 / ∞', '120秒 / 3', '300秒 / 5', '自由設定'][i]}</small>
+          </button>
+        ))}
+      </div>
+      {custom && (
+        <div className="actions">
+          <select
+            aria-label="Rush制限時間"
+            value={settings.seconds}
+            onChange={(e) => update({ ...settings, seconds: Number(e.target.value) })}
+          >
+            {[...new Set([60, 120, 300, settings.seconds])].map((t) => (
+              <option key={t} value={t}>
+                {t}秒
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Rushライフ"
+            value={settings.lives}
+            onChange={(e) => update({ ...settings, lives: Number(e.target.value) })}
+          >
+            {[...new Set([1, 3, 5, 0, settings.lives])].map((v) => (
+              <option key={v} value={v}>
+                ライフ {v || '無制限'}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="難易度進行"
+            value={Number(settings.fixed)}
+            onChange={(e) => update({ ...settings, fixed: e.target.value === '1' })}
+          >
+            <option value="0">段階上昇</option>
+            <option value="1">固定</option>
+          </select>
+        </div>
+      )}
+      <p>
+        {settings.seconds}秒 ・ ライフ {settings.lives || '無制限'} ・ Lv.{b.initial}{' '}
+        {settings.fixed ? '固定' : 'から累計3問正解ごとに上昇'}
+        {settings.preset === 'Marathon' ? '（上級者向け）' : ''}
+      </p>
+    </div>
+  )
+}
 export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => void }) {
   const [step, setStep] = useState(0)
   const [unsaved, setUnsaved] = useState(false)
   const blocked =
-    s.game === 'general' &&
-    s.structure === 'Rooted' &&
-    !s.rootPoison &&
-    (s.format === 'completion' || (s.format === 'judge' && s.mode !== 'Practice'))
+    !supports(s.game, s.format) ||
+    (s.game === 'general' &&
+      s.structure === 'Rooted' &&
+      !s.rootPoison &&
+      (s.format === 'completion' || (s.format === 'judge' && s.mode !== 'Practice')))
   const b = s.balance
   const term = (key: Parameters<typeof label>[0]) => label(key, s.terms)
   return (
@@ -40,7 +119,13 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
           </h2>
           <div className="games">
             {gameList.map((g) => (
-              <button key={g} aria-pressed={s.game === g} onClick={() => change({ ...s, game: g })}>
+              <button
+                key={g}
+                aria-pressed={s.game === g}
+                onClick={() =>
+                  change({ ...s, game: g, format: supports(g, s.format) ? s.format : 'mixed' })
+                }
+              >
                 {s.game === g && <Check size={18} />}
                 <Art game={g} />
                 {term(g)}
@@ -76,6 +161,22 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
               {s.structure !== 'Random' && !s.rootPoison && (
                 <p>毒なし Rooted は常に必勝。競技の勝敗予想と穴埋めから除きます。</p>
               )}
+            </div>
+          )}
+          {s.game === 'divisor' && s.format !== 'completion' && (
+            <div className="structure">
+              <strong>出題局面</strong>
+              <div className="choices">
+                {(['initial', 'middle', 'mixed'] as const).map((v, i) => (
+                  <button
+                    key={v}
+                    aria-pressed={v === s.divisorStage}
+                    onClick={() => change({ ...s, divisorStage: v })}
+                  >
+                    {['初期局面', '途中局面', 'Mixed'][i]}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           <div className="tutorial">
@@ -128,20 +229,22 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
               })}
             </div>
           </div>
-          <p className="description">
-            {s.mode === 'Practice'
-              ? '時間・ライフ無制限。ヒントを使って練習できます。'
-              : s.mode === 'Rush'
-                ? b.seconds + '秒で得点に挑戦。ライフは' + b.lives + '個。'
+          {s.mode === 'Rush' ? (
+            <RushOptions setup={s} change={change} />
+          ) : (
+            <p className="description">
+              {s.mode === 'Practice'
+                ? '時間・ライフ無制限。ヒントを使って練習できます。'
                 : 'ライフ' + b.lives + '個で挑戦。' + b.interval + '問正解ごとに難しくなります。'}
-          </p>
+            </p>
+          )}
           <div className="row">
             <strong>問題</strong>
             <div className="choices">
               {(['mixed', ...formats] as const).map((f) => (
                 <button
                   key={f}
-                  disabled={s.mode !== 'Practice' && f === 'completion'}
+                  disabled={!supports(s.game, f) || (s.mode !== 'Practice' && f === 'completion')}
                   aria-pressed={s.format === f}
                   onClick={() => change({ ...s, format: f })}
                 >
@@ -149,6 +252,24 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
                 </button>
               ))}
             </div>
+          </div>
+          <div className="row">
+            {s.format === 'all' && (
+              <div className="choices">
+                {['P/N 混合', 'N局面限定'].map((v, i) => (
+                  <button
+                    key={v}
+                    aria-pressed={!!s.onlyN === !!i}
+                    onClick={() => change({ ...s, onlyN: !!i })}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            )}
+            {s.format !== 'mixed' && numeric(s.format) && (
+              <p>毒があるときは安全部分のGrundy数を答えます。数値の大小は強さを表しません。</p>
+            )}
           </div>
           <div className="row">
             <strong>部門</strong>
@@ -235,7 +356,9 @@ export function Tuner({ setup: s, change, back }: SettingsProps & { back: () => 
       className="panel tune"
       onSubmit={(e) => {
         e.preventDefault()
-        change(draft)
+        const next = { ...draft }
+        if (b.lives !== s.balance.lives || b.seconds !== s.balance.seconds) delete next.rush
+        change(next)
         back()
       }}
     >
@@ -262,7 +385,11 @@ export function Tuner({ setup: s, change, back }: SettingsProps & { back: () => 
             onChange={(e) => set({ ...draft, format: e.target.value as Setup['format'] })}
           >
             {(['mixed', ...formats] as const).map((f) => (
-              <option key={f} value={f} disabled={draft.mode !== 'Practice' && f === 'completion'}>
+              <option
+                key={f}
+                value={f}
+                disabled={!supports(draft.game, f) || (draft.mode !== 'Practice' && f === 'completion')}
+              >
                 {label(f, s.terms)}
               </option>
             ))}
@@ -323,7 +450,14 @@ export function Tuner({ setup: s, change, back }: SettingsProps & { back: () => 
         </fieldset>
       ))}
       <div className="actions">
-        <button type="button" onClick={() => set({ ...draft, balance: defaults, format: 'mixed' })}>
+        <button
+          type="button"
+          onClick={() => {
+            const next = { ...draft, balance: defaults, format: 'mixed' as const }
+            delete next.rush
+            set(next)
+          }}
+        >
           <RefreshCw size={16} />
           初期値
         </button>
