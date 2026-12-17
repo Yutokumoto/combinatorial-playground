@@ -3,6 +3,8 @@ import { Download, RotateCcw } from 'lucide-react'
 import { csv, download, statistics } from '../puzzle/log'
 import type { Session, Entry } from '../puzzle/session'
 import { label, levels } from './labels'
+import { selection } from '../puzzle/answers'
+import { moves } from './Answer'
 import { answers } from './Play'
 import { pretty, Thumbnail } from './Board'
 import { Review, SavedReviews } from './Review'
@@ -100,7 +102,9 @@ export function Results({ s, replay, back }: { s: Session; replay?: () => void; 
                           ? label(e.answer as 'N' | 'P', s.settings.terms)
                           : e.question.format === 'best'
                             ? pretty(e.question.game, e.answer)
-                            : e.answer}
+                            : e.question.format === 'all'
+                              ? moves(e.question, selection(e.answer))
+                              : e.answer}
                     </td>
                     <td>{replay ? (answers(e, s) ?? '詳細で再解析') : '詳細で再解析'}</td>
                     <td>{seconds(e.elapsed)}</td>

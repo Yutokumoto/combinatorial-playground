@@ -1,7 +1,7 @@
 import type { Definition } from '../core/poset'
 
 export const games = ['nim', 'chomp', 'general', 'multi', 'divisor'] as const
-export const formats = ['judge', 'best', 'completion'] as const
+export const formats = ['judge', 'best', 'completion', 'all', 'sg', 'sum', 'piles'] as const
 export type Game = (typeof games)[number]
 export type Format = (typeof formats)[number]
 export type Mode = 'Practice' | 'Rush' | 'Survival'
@@ -11,6 +11,8 @@ export interface Preferences {
   structure?: 'Random' | 'Rooted' | 'Mixed'
   rootPoison?: boolean
   instant?: boolean
+  onlyN?: boolean
+  divisorStage?: 'initial' | 'middle' | 'mixed'
 }
 export interface Setup extends Preferences {
   mode: Mode
@@ -49,6 +51,8 @@ export const initial: Setup = {
   structure: 'Mixed',
   rootPoison: true,
   instant: false,
+  onlyN: false,
+  divisorStage: 'mixed',
   division: 'Mental',
   terms: '一般',
   game: 'mixed',

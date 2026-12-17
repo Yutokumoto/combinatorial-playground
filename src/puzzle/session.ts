@@ -1,3 +1,4 @@
+import { matches } from './answers'
 import { move } from '../core/game'
 import type { Poset } from '../core/poset'
 import type { Question, Setup, Solution, Division } from './types'
@@ -40,7 +41,7 @@ export function start(settings: Setup, device: string): Session {
     created: new Date().toISOString(),
     device,
     settings: structuredClone(settings),
-    versions: { generator: 2, difficulty: 2, rules: 1, scoring: 1 },
+    versions: { generator: 3, difficulty: 3, rules: 1, scoring: 1 },
     score: 0,
     lives: b.lives,
     level: b.initial,
@@ -76,7 +77,7 @@ export function record(s: Session, a: Attempt, solution?: Solution): Session {
       ? 'stop'
       : answer === null
         ? 'skip'
-        : solution!.answers.includes(answer)
+        : matches(a.question, answer, solution!.answers)
           ? 'correct'
           : 'wrong'
   const right = result === 'correct'

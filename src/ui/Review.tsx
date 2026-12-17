@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState, useLayoutEffect } from 'react'
+import { ExpandedAnswer, Breakdown, moves } from './Answer'
+import { matches, valid, selection, toggle } from '../puzzle/answers'
 import { Poset } from '../core/poset'
 import { trial, type Entry } from '../puzzle/session'
 import type { Inspection } from '../puzzle/review'
@@ -54,7 +56,13 @@ export function Review({ entry, back }: { entry: Entry; back: () => void }) {
   const remaining = history.at(-1) ?? game.all
   const info = useInspection(q, index, remaining)
   const display = (a: string) =>
-    q.format === 'judge' ? label(a as 'P' | 'N', '併記') : q.format === 'best' ? pretty(q.game, a) : a
+    q.format === 'all'
+      ? moves(q, selection(a))
+      : q.format === 'judge'
+        ? label(a as 'P' | 'N', '併記')
+        : q.format === 'best'
+          ? pretty(q.game, a)
+          : a
   const mine = entry.answer
   function reset() {
     setHistory([])
@@ -130,7 +138,8 @@ export function Review({ entry, back }: { entry: Entry; back: () => void }) {
         selected={selected}
         marks={[]}
         remaining={remaining}
-        select={select}
+        select={retry && q.format === 'all' ? (id) => setResponse(toggle(response, id)) : select}
+        chosen={q.format === 'all' && original ? selection(retry ? response : mine) : []}
         parameter={fill ? q : undefined}
         winners={retry || poison ? [] : (info?.current.wins ?? [])}
         mine={!retry && original && q.format === 'best' ? mine : null}
@@ -139,6 +148,7 @@ export function Review({ entry, back }: { entry: Entry; back: () => void }) {
       {retry ? (
         <div>
           <p>再挑戦の結果は競技記録に含みません。</p>
+          <ExpandedAnswer q={q} value={response} set={setResponse} />
           {q.format === 'judge' && (
             <div className="answers">
               {['N', 'P'].map((v) => (
@@ -150,7 +160,7 @@ export function Review({ entry, back }: { entry: Entry; back: () => void }) {
           )}
           <button
             className="primary"
-            disabled={!candidate || !info}
+            disabled={!valid(q, candidate) || !info}
             onClick={() => {
               setResponse(candidate)
               setRetry(false)
@@ -166,11 +176,12 @@ export function Review({ entry, back }: { entry: Entry; back: () => void }) {
             <div className="comparison">
               <p>
                 自分の解答　{mine ? display(mine) : '未解答'}　／　正解　
-                {info.answers.map(display).join('、')}
+                {q.format === 'all' ? moves(q, info.answers) : info.answers.map(display).join('、')}
               </p>
+              <Breakdown q={q} value={mine} answers={info.answers} />
               {response && (
                 <strong>
-                  再解答　{display(response)} ・ {info.answers.includes(response) ? '正解' : '不正解'}
+                  再解答　{display(response)} ・ {matches(q, response, info.answers) ? '正解' : '不正解'}
                 </strong>
               )}
               <p>緑の輪は表示中の全勝ち手。「自」は出題時の解答です。</p>

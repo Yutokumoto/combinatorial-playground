@@ -32,7 +32,37 @@ function general(n: number, r: Random): Board {
   return { nodes, relations: edges }
 }
 
-function sum(heaps: Board[]): Board {
+// Construct the order above R. Multiple minima need not be independent.
+export function branches(n: number, r: Random, kind = r(5)): Board {
+  if (kind === 4) return general(n, r)
+  const count = Math.max(kind === 3 ? 6 : kind === 1 ? 5 : 4, n)
+  const nodes = range(count).map((i) => String.fromCharCode(64 + i))
+  const relations: Relation[] = []
+  const edge = (i: number, j: number) => relations.push([nodes[i]!, nodes[j]!])
+  if (kind === 0) {
+    // Independent unequal chains, optionally with additional isolated vertices.
+    const split = 1 + r(Math.floor((count - 1) / 2))
+    for (let i = 1; i < count; i++) if (i !== split && (i !== count - 1 || r(2))) edge(i - 1, i)
+  } else if (kind === 1) {
+    edge(0, 2)
+    edge(1, 2)
+    edge(3, 4)
+    for (let i = 5; i < count; i++) edge(r(i), i)
+  } else if (kind === 2) {
+    const width = 2 + r(Math.min(3, count - 3))
+    for (let i = 0; i < width; i++) edge(i, width)
+    for (let i = width + 1; i < count; i++) edge(width + r(i - width), i)
+  } else {
+    edge(0, 1)
+    edge(0, 2)
+    edge(1, 3)
+    edge(2, 3)
+    for (let i = 5; i < count; i++) if (r(3)) edge(4 + r(i - 4), i)
+  }
+  return { nodes, relations }
+}
+
+export function sum(heaps: Board[]): Board {
   const game = directSum(heaps.map((h) => new Poset(h)))
   return {
     nodes: game.nodes,
@@ -55,8 +85,24 @@ export function chomp(rows: number[]): Board {
   return { nodes, relations, poison: ['1,1'] }
 }
 
-// Small exact integers only. Every prefix in numeric order is a divisor ideal.
-function divisor(nodes: string[]): Board {
+export function divisors(n: number) {
+  if (!Number.isSafeInteger(n) || n < 1 || n > 360) throw new RangeError('Invalid dividend')
+  return range(n)
+    .filter((i) => n % i === 0)
+    .map(String)
+}
+// Safe moves delete multiples and always preserve 1 and the order ideal.
+export function middle(ids: string[], r: Random) {
+  let left = ids
+  const moves = 1 + r(Math.ceil(ids.length / 3))
+  for (let i = 0; i < moves && left.length > 2; i++) {
+    const x = Number(left[1 + r(left.length - 1)])
+    const next = left.filter((y) => Number(y) % x !== 0)
+    left = next.length > 1 ? next : left.slice(0, -1)
+  }
+  return left
+}
+export function divisor(nodes: string[]): Board {
   const relations: Relation[] = []
   for (const x of nodes)
     for (const y of nodes) if (x !== y && Number(y) % Number(x) === 0) relations.push([x, y])
@@ -107,21 +153,29 @@ export function build(
         240, 360,
       ]
       const n = expand ? pool[r(pool.length)]! : pool[Math.min(pool.length - 1, (d - 1) * 3 + r(10))]!
-      const ids = range(n)
-        .filter((k) => n % k === 0)
-        .map(String)
+      const ids = divisors(n)
+      if (!fill) {
+        const stage = options.divisorStage ?? 'mixed'
+        const full = stage === 'initial' || (stage === 'mixed' && r(2) === 0)
+        const left = full ? ids : middle(ids, r)
+        return make('選んだ数とその倍数を取ります。毒の1を取ると負け。', '', [left.length], () => ({
+          ...divisor(left),
+          dividend: n,
+        }))
+      }
       const cap = Math.min(ids.length, 5 + 2 * d)
       const counts = range(cap - 2).map((k) => k + 2)
       return make(
         n + ' の約数から、選んだ数とその倍数を取ります。毒の 1 を取ると負け。',
         '残す約数の個数（小さい順）',
-        fill ? counts : [counts[r(counts.length)]!],
+        counts,
         (k) => ({ ...divisor(ids.slice(0, k)), dividend: n }),
       )
     }
     case 'general': {
-      const base = general(2 + d + r(expand ? 5 : 3), r)
       const rooted = options.structure === 'Rooted' || (options.structure === 'Mixed' && r(2) === 1)
+      const size = 2 + d + r(expand ? 5 : 3)
+      const base = rooted ? branches(size, r) : general(size, r)
       const peak = base.nodes.at(-1)!
       return make(
         '選んだ駒と、線を上にたどれる駒をすべて取ります。',

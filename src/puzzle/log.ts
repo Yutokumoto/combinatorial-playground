@@ -1,3 +1,4 @@
+import { valid } from './answers'
 import { Poset } from '../core/poset'
 import type { Entry, Session } from './session'
 import { games, formats } from './types'
@@ -34,15 +35,19 @@ function isEntry(e: Entry) {
     )
       return false
   }
-  const allowed = (a: string) =>
-    q.format === 'judge'
-      ? ['N', 'P'].includes(a)
-      : q.format === 'best'
-        ? q.variants[0]!.board.nodes.includes(a)
-        : q.variants.some((v) => v.value === a)
-  if (e.answer !== null && !allowed(e.answer)) return false
-  if (e.solution && (!Array.isArray(e.solution.answers) || !e.solution.answers.every(allowed)))
-    return false
+  if (e.answer !== null && (typeof e.answer !== 'string' || !valid(q, e.answer))) return false
+  if (e.solution) {
+    const a = e.solution.answers
+    if (!Array.isArray(a) || !a.every((x) => typeof x === 'string')) return false
+    if (
+      q.format === 'all'
+        ? !valid(q, JSON.stringify(a))
+        : q.format === 'piles'
+          ? !valid(q, a.join(','))
+          : !a.every((x) => valid(q, x))
+    )
+      return false
+  }
   return (
     games.includes(q?.game) &&
     formats.includes(q?.format) &&

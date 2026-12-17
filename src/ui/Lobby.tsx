@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight, Check, Clock, GraduationCap, Heart, RefreshCw, Download } from 'lucide-react'
 import { defaults, formats, type Balance, type Setup } from '../puzzle/types'
+import { supports, numeric } from '../puzzle/answers'
 import { download } from '../puzzle/log'
 import { Art, Banner } from './Art'
 import { label, gameList, levels, modes } from './labels'
@@ -14,10 +15,11 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
   const [step, setStep] = useState(0)
   const [unsaved, setUnsaved] = useState(false)
   const blocked =
-    s.game === 'general' &&
-    s.structure === 'Rooted' &&
-    !s.rootPoison &&
-    (s.format === 'completion' || (s.format === 'judge' && s.mode !== 'Practice'))
+    !supports(s.game, s.format) ||
+    (s.game === 'general' &&
+      s.structure === 'Rooted' &&
+      !s.rootPoison &&
+      (s.format === 'completion' || (s.format === 'judge' && s.mode !== 'Practice')))
   const b = s.balance
   const term = (key: Parameters<typeof label>[0]) => label(key, s.terms)
   return (
@@ -40,7 +42,13 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
           </h2>
           <div className="games">
             {gameList.map((g) => (
-              <button key={g} aria-pressed={s.game === g} onClick={() => change({ ...s, game: g })}>
+              <button
+                key={g}
+                aria-pressed={s.game === g}
+                onClick={() =>
+                  change({ ...s, game: g, format: supports(g, s.format) ? s.format : 'mixed' })
+                }
+              >
                 {s.game === g && <Check size={18} />}
                 <Art game={g} />
                 {term(g)}
@@ -76,6 +84,22 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
               {s.structure !== 'Random' && !s.rootPoison && (
                 <p>毒なし Rooted は常に必勝。競技の勝敗予想と穴埋めから除きます。</p>
               )}
+            </div>
+          )}
+          {s.game === 'divisor' && s.format !== 'completion' && (
+            <div className="structure">
+              <strong>出題局面</strong>
+              <div className="choices">
+                {(['initial', 'middle', 'mixed'] as const).map((v, i) => (
+                  <button
+                    key={v}
+                    aria-pressed={v === s.divisorStage}
+                    onClick={() => change({ ...s, divisorStage: v })}
+                  >
+                    {['初期局面', '途中局面', 'Mixed'][i]}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           <div className="tutorial">
@@ -141,7 +165,7 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
               {(['mixed', ...formats] as const).map((f) => (
                 <button
                   key={f}
-                  disabled={s.mode !== 'Practice' && f === 'completion'}
+                  disabled={!supports(s.game, f) || (s.mode !== 'Practice' && f === 'completion')}
                   aria-pressed={s.format === f}
                   onClick={() => change({ ...s, format: f })}
                 >
@@ -149,6 +173,24 @@ export function Lobby({ setup: s, change, play }: SettingsProps & { play: () => 
                 </button>
               ))}
             </div>
+          </div>
+          <div className="row">
+            {s.format === 'all' && (
+              <div className="choices">
+                {['P/N 混合', 'N局面限定'].map((v, i) => (
+                  <button
+                    key={v}
+                    aria-pressed={!!s.onlyN === !!i}
+                    onClick={() => change({ ...s, onlyN: !!i })}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            )}
+            {s.format !== 'mixed' && numeric(s.format) && (
+              <p>毒があるときは安全部分のGrundy数を答えます。数値の大小は強さを表しません。</p>
+            )}
           </div>
           <div className="row">
             <strong>部門</strong>
@@ -262,7 +304,11 @@ export function Tuner({ setup: s, change, back }: SettingsProps & { back: () => 
             onChange={(e) => set({ ...draft, format: e.target.value as Setup['format'] })}
           >
             {(['mixed', ...formats] as const).map((f) => (
-              <option key={f} value={f} disabled={draft.mode !== 'Practice' && f === 'completion'}>
+              <option
+                key={f}
+                value={f}
+                disabled={!supports(draft.game, f) || (draft.mode !== 'Practice' && f === 'completion')}
+              >
                 {label(f, s.terms)}
               </option>
             ))}

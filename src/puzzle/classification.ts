@@ -57,6 +57,43 @@ export function keys(game: Game, shape: Shape) {
   return { exact: JSON.stringify([game, exact]), canonical: JSON.stringify([game, canonical]) }
 }
 
+// Components of the actual induced order, including all transitive comparisons.
+export function components(p: Poset, mask: bigint) {
+  const result: string[][] = []
+  while (mask) {
+    let part = mask & -mask
+    for (;;) {
+      let next = part
+      for (const id of p.ids(part)) {
+        const bit = p.bit(id)
+        next |= (p.up(bit) | p.down(bit)) & mask
+      }
+      if (next === part) break
+      part = next
+    }
+    result.push(p.ids(part))
+    mask &= ~part
+  }
+  return result
+}
+
+export function rootFeatures(p: Poset, root: string) {
+  const mask = p.all & ~p.bit(root)
+  const parts = components(p, mask)
+  const ids = p.ids(mask)
+  const merges = ids.filter((y) => p.covers.filter(([, v]) => v === y).length > 1).length
+  const chainLengths = parts.map((part) => structure(p, part).height)
+  const maxRemoval = Math.max(0, ...ids.map((id) => p.ids(p.up(p.bit(id)) & mask).length))
+  return {
+    components: parts.length,
+    chainLengths,
+    mergeRate: merges / Math.max(1, ids.length),
+    branches: p.covers.filter(([x]) => x === root).length,
+    removalRatio: maxRemoval / Math.max(1, ids.length),
+    family: parts.length > 1 ? (merges ? '部分合流' : '独立分岐') : merges ? '合流' : '単一分岐',
+  }
+}
+
 function structure(p: Poset, ids: readonly string[]) {
   const mask = p.mask(ids)
   const above = ids.map((id) => p.ids(p.up(p.bit(id)) & mask & ~p.bit(id)))
@@ -190,6 +227,9 @@ export function classify(game: Game, b: Board, wins: readonly string[]) {
       kind: game,
       exponents: factors(n),
       ideal: b.nodes,
+      components: components(p, p.all & ~p.fixed).length,
+      winningFactors: wins.map((id) => factors(Number(id))),
+      initial: b.nodes.includes(String(n)),
       strategy: factors(n).length > 2 ? '多軸' : '低次元',
     }
   }
@@ -198,6 +238,7 @@ export function classify(game: Game, b: Board, wins: readonly string[]) {
     ...common,
     kind: game,
     ...info,
+    rooted: info.root ? rootFeatures(p, info.root) : undefined,
     strategy: info.chain ? '鎖' : info.tree ? '木' : info.lattice ? '格子' : '分岐',
   }
 }
@@ -241,7 +282,8 @@ export function difficulty(profile: Profile, format: Format, features: number[],
       knowledge = profile.exponents.length
       reasoning = Math.min(5, profile.exponents.length + profile.ideal.length / 6)
   }
-  if (format === 'completion') reasoning = Math.min(5, reasoning + 1)
+  if (['completion', 'all', 'sg', 'sum', 'piles'].includes(format))
+    reasoning = Math.min(5, reasoning + 1)
   const style =
     knowledge <= 2 && reasoning <= 2 ? '知識型' : knowledge >= 3 && reasoning >= 4 ? '探索型' : '複合型'
   const next = [...features.slice(0, 4), reasoning, knowledge]

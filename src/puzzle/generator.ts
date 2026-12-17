@@ -1,5 +1,6 @@
 import { Poset } from '../core/poset'
-import { analyze } from '../analysis/solver'
+import { candidates, supports } from './answers'
+import { analyze, grundy } from '../analysis/solver'
 import { classify, keys, difficulty, type Profile } from './classification'
 import { chompPool } from './pool'
 import { build, seeded, chomp } from './boards'
@@ -25,9 +26,25 @@ export function verify(shape: Shape, format: Format, limit = 10000) {
     if (format === 'completion') {
       if (result.pn === 'P') answers.push(value)
     } else if (format === 'judge') answers.push(result.pn)
-    else answers.push(...result.wins)
+    else if (format === 'sg') {
+      if (board.piles) return
+      answers.push(String(result.sg))
+    } else if (format === 'piles' || format === 'sum') {
+      if (!board.piles || board.piles.length < 2 || game.mask(board.piles.flat()) !== game.all) return
+      let xor = 0
+      for (const heap of board.piles) {
+        const mask = game.mask(heap)
+        if (heap.some((id) => game.up(game.bit(id)) & ~mask)) return
+        const sg = grundy(game, mask | game.fixed, limit)
+        if (sg === 'unknown') return
+        xor ^= sg
+        if (format === 'piles') answers.push(String(sg))
+      }
+      if (xor !== result.sg) return
+      if (format === 'sum') answers.push(String(xor))
+    } else answers.push(...result.wins)
   }
-  if (!answers.length) return
+  if (format !== 'all' && !answers.length) return
   const scale = (x: number) => Math.min(5, Math.max(1, x))
   // Provisional structural proxies. Judge difficulty must not encode the actual P/N answer.
   const choices = format === 'completion' ? variants.length : branches
@@ -35,7 +52,7 @@ export function verify(shape: Shape, format: Format, limit = 10000) {
     scale(size / 3),
     scale(choices / 2),
     scale(edges / 3),
-    format === 'judge' ? 3 : scale(choices / answers.length),
+    format === 'judge' ? 3 : scale(choices / Math.max(1, answers.length)),
     scale(Math.log2(size * variants.length)),
     scale(1 + edges / 5 + (format === 'completion' ? 1 : 0)),
   ]
@@ -73,18 +90,26 @@ export function generate(req: RequestSpec, maxAttempts = 64) {
     throw new Error('設定が不正です')
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('無効なシード')
   const random = seeded(seed)
-  const game = req.game === 'mixed' ? games[random(games.length)]! : req.game
+  const eligible = games.filter((g) => supports(g, req.format))
+  const game = req.game === 'mixed' ? eligible[random(eligible.length)]! : req.game
+  if (!supports(game, req.format)) throw new Error('このゲームでは選択した問題形式を利用できません')
   const trivial = game === 'general' && req.structure === 'Rooted' && !req.rootPoison
-  const format = req.format === 'mixed' ? (trivial || random(2) ? 'best' : 'judge') : req.format
+  const list = candidates(game, mode === 'Practice').filter((f) => !trivial || f !== 'judge')
+  const format = req.format === 'mixed' ? list[random(list.length)]! : req.format
   if (trivial && (format === 'completion' || (format === 'judge' && mode !== 'Practice')))
     throw new Error('毒なし Rooted は必ず必勝です。勝ち手問題か毒ありを選択してください。')
   const target = random(2) ? 'N' : 'P'
+  const preferFull = game === 'divisor' && random(2) === 1
   const used = new Set<string>()
   const past: Profile[] = []
   for (const { question: q, profile } of req.history ?? []) {
     if (q.game !== game) continue
     used.add(keys(game, q).canonical)
-    if (game !== 'chomp' || q.format !== 'best') continue
+    if (game === 'divisor' || game === 'general') {
+      past.push(profile ?? classify(game, q.variants[0]!.board, []))
+      continue
+    }
+    if (game !== 'chomp' || !['all', 'best'].includes(q.format)) continue
     // Previously reserved questions stay private. Recompute their targets here
     // until the previous submission has supplied its profile.
     if (profile) past.push(profile)
@@ -129,14 +154,42 @@ export function generate(req: RequestSpec, maxAttempts = 64) {
         continue
     }
     const result = verify(shape, format)
-    if (!result) continue
+    if (!result || (format === 'all' && req.onlyN && !result.wins.length)) continue
     const profile = classify(game, board, result.wins)
     const model = difficulty(profile, format, result.features, weights)
+    let variety = 0
+    if (profile.kind === 'divisor') {
+      const similar = past.filter(
+        (p) =>
+          p.kind === 'divisor' &&
+          p.components === profile.components &&
+          p.exponents.map((x) => x[1]).join() === profile.exponents.map((x) => x[1]).join() &&
+          p.winningFactors.length === profile.winningFactors.length,
+      )
+      variety =
+        similar.length * 0.35 +
+        (profile.initial === preferFull ||
+        req.divisorStage === 'initial' ||
+        req.divisorStage === 'middle'
+          ? 0
+          : 6)
+    }
+    if (profile.kind === 'general' && profile.rooted) {
+      const root = profile.rooted,
+        last = past.at(-1)
+      variety =
+        past.filter((p) => p.kind === 'general' && p.rooted?.family === root.family).length * 0.35 +
+        (last?.kind === 'general' && last.rooted?.family === root.family ? 1 : 0)
+    }
     const cost =
+      variety +
       Math.abs(level - model.estimate) +
       (repeat ? 100 : 0) +
-      (format === 'judge' && target !== result.answers[0] ? 5 : 0) +
-      (game === 'chomp' && format === 'best' ? diversity(profile, past) : 0)
+      ((format === 'judge' || (format === 'all' && !req.onlyN)) &&
+      target !== (result.wins.length ? 'N' : 'P')
+        ? 5
+        : 0) +
+      (game === 'chomp' && (format === 'best' || format === 'all') ? diversity(profile, past) : 0)
     if (!best || cost < best.cost) {
       const question = {
         ...shape,
@@ -144,7 +197,7 @@ export function generate(req: RequestSpec, maxAttempts = 64) {
         format,
         seed,
         level,
-        generator: pooled ? 'chomp-pool-v2' : 'v2-' + game,
+        generator: pooled ? 'chomp-pool-v2' : 'v3-' + game,
         id,
       }
       best = { cost, question, solution: { ...model, answers: result.answers, profile, attempts: i } }
