@@ -23,5 +23,8 @@ V0.1 と V0.P は完了済み。以下の初回指示は改訂2の履歴とし�
 
 「必須」はVer.1の合意事項、「暫定」は実装時に検証・調整可能な設計値。「将来」はVer.1の対象外。文書間に矛盾があれば数学的定義はMATHEMATICAL_RULES、機能範囲はSPECIFICATION、画面はUI_UXを優先し、矛盾を報告する。
 
-## V0.P.1 試作版
+## V0.P.2 Competition 試作版
+
+[改訂3追補](docs/COMPETITION.md) に第2回試遊後の問題形式、採点、手動探索、Challenge の固定問題一覧と検証方法をまとめています。
+
 [試遊・CI・自動公開・復旧の手順](docs/PROTOTYPE_RUNBOOK.md) を参照。ゲームバランスは試遊用の暫定設定です。

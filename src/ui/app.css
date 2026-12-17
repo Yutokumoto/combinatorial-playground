@@ -1330,3 +1330,100 @@ details button {
     padding: 7px 5px;
   }
 }
+.shelf {
+  padding: 24px 0;
+}
+.shelf h2 {
+  margin: 24px 0 12px;
+}
+.shelf h1 {
+  font-size: clamp(1.55rem, 4vw, 2.4rem);
+  margin: 6px 0;
+}
+.taskGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 14px;
+}
+.task {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.task .tags {
+  color: var(--green);
+  font-weight: 700;
+  font-size: 0.79rem;
+}
+.task h3,
+.task p {
+  margin: 0;
+}
+.task .thumb {
+  height: 100px;
+  width: 100%;
+  padding: 10px;
+  background: #f6eddd;
+  border-radius: 12px;
+}
+.task p {
+  flex: 1;
+  font-size: 0.86rem;
+}
+.task small {
+  color: var(--muted);
+}
+.challenge .scorebar {
+  grid-template-columns: 1fr 1fr 1fr auto;
+}
+.challenge .scorebar .link {
+  grid-column: 4;
+}
+.challenge .last {
+  font-size: clamp(0.76rem, 3vw, 1rem);
+}
+.challenge .answers button[aria-pressed='true'] {
+  outline: 4px solid #ecac39;
+  outline-offset: -4px;
+}
+nav {
+  flex-wrap: wrap;
+}
+@media (max-width: 460px) {
+  .rushOptions .choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .rushOptions .choices button {
+    padding: 5px;
+  }
+  .rushOptions .choices button:nth-child(n + 3) {
+    flex-direction: row;
+    gap: 5px;
+    font-size: 0.73rem;
+  }
+}
+@media (max-height: 750px), (max-width: 580px) {
+  .arena.sandbox .field > p,
+  .arena.sandbox .question :is(.multiAnswer, .sgFields, .answers),
+  .arena.challenge.sandbox .question > .actions {
+    display: none;
+  }
+  .arena.sandbox .question .primary {
+    height: 35px;
+    padding: 4px;
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .arena.sandbox .trial {
+    flex-wrap: wrap;
+    gap: 1px;
+  }
+  .arena.sandbox .trial .memoLine {
+    width: 100%;
+    text-align: center;
+  }
+  .arena.sandbox .trial .actions {
+    gap: 2px;
+  }
+}

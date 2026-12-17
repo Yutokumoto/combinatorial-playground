@@ -4,13 +4,14 @@ import { initial, type Setup } from '../puzzle/types'
 import { start, type Session } from '../puzzle/session'
 import { keepBest } from '../puzzle/records'
 import { loadLogs, saveLog } from '../puzzle/log'
+import { Challenges } from './Challenges'
 import { Lobby, Tuner } from './Lobby'
 import { Play } from './Play'
 import { Logs, Results } from './Results'
 import './app.css'
 
 export default function App() {
-  const [screen, show] = useState<'home' | 'play' | 'logs' | 'tuner' | 'result'>('home')
+  const [screen, show] = useState<'home' | 'play' | 'logs' | 'tuner' | 'result' | 'challenge'>('home')
   const [setup, change] = useState(() => {
     try {
       return { ...initial, instant: localStorage.getItem('playground.instant') === 'true' }
@@ -74,6 +75,9 @@ export default function App() {
                   ホーム
                 </button>
               )}
+              <button onClick={() => show('challenge')} aria-pressed={screen === 'challenge'}>
+                Challenge
+              </button>
               <button onClick={() => show('logs')} aria-pressed={screen === 'logs'}>
                 <ChartNoAxesColumn size={18} />
                 試遊記録
@@ -99,6 +103,7 @@ export default function App() {
         {storageError && (
           <p role="alert">端末に保存できません。ページを離れる前に試遊記録を出力してください。</p>
         )}
+        {screen === 'challenge' && <Challenges division={setup.division} terms={setup.terms} />}
         {screen === 'home' && <Lobby setup={setup} change={change} play={play} />}
         {screen === 'tuner' && <Tuner setup={setup} change={change} back={home} />}
         {screen === 'logs' && <Logs logs={logs} />}
@@ -107,7 +112,7 @@ export default function App() {
         )}
         {screen === 'result' && session && <Results logs={logs} s={session} replay={play} back={home} />}
       </main>
-      <footer>Combinatorial Playground　 /　 V0.P.1 試作版</footer>
+      <footer>Combinatorial Playground　 /　 V0.P.2 試作版</footer>
     </>
   )
 }
