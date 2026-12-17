@@ -1,0 +1,35 @@
+import { test, expect } from '@playwright/test'
+test('manual tools on mobile never open solver or label the parent', async ({ browser }) => {
+  const p = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 375, height: 700 },
+  })
+  const click = (name: string) => p.getByRole('button', { name, exact: true }).tap()
+  await p.goto('/')
+  for (const item of ['Rush', '石取り', '全勝ち手', '試して考える', 'スタート', '仮想盤面で試す'])
+    await click(item)
+  await p.locator('.piece').first().tap()
+  await click('探索木')
+  await click('候補')
+  await p.getByLabel('自分の判定').selectOption('P')
+  await p.getByLabel('自分のSG').fill('8')
+  await p.getByLabel('自由メモ').fill('仮説')
+  await click('閉じる')
+  await expect(p.locator('[data-mark="候補"]')).toHaveCount(1)
+  await click('仮に取る')
+  await click('探索木')
+  await expect(p.getByLabel('自分の判定')).toHaveValue('')
+  await click('★ ブックマーク')
+  await click('一手戻す')
+  await expect(p.getByLabel('自由メモ')).toHaveValue('仮説')
+  await click('やり直す')
+  await expect(p.getByLabel('自由メモ')).toHaveValue('')
+  await click('閉じる')
+  await click('元の盤面に戻って解答')
+  await expect(p.locator('dialog,.marked,.review,.winning')).toHaveCount(0)
+  await click('仮想盤面で試す')
+  await click('リセット')
+  await expect(p.locator('.memoLine')).toContainText('仮説')
+  await p.close()
+})

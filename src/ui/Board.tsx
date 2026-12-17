@@ -117,11 +117,14 @@ export function Thumbnail({ board, game }: { board: Shape; game: Game }) {
   )
 }
 
+export type RemovedDisplay = [boolean, (visible: boolean) => void]
 interface Props {
+  removed?: RemovedDisplay | undefined
   parameter?: Question | undefined
   winners?: string[]
   mine?: string | null
   chosen?: string[]
+  symbols?: Record<string, string>
 
   board: Shape
   game: Game
@@ -144,6 +147,8 @@ export function Board({
   winners,
   mine,
   chosen = [],
+  symbols = {},
+  removed,
 }: Props) {
   const [magnify, setZoom] = useState(1)
   const viewport = useRef<HTMLDivElement>(null)
@@ -151,7 +156,8 @@ export function Board({
   const moved = useRef(false)
   const [fit, setFit] = useState(1)
   const [hover, setHover] = useState('')
-  const [ghosts, showGhosts] = useState(false)
+  const fallback = useState(false)
+  const [ghosts, showGhosts] = removed ?? fallback
   const ids = game === 'divisor' && board.dividend ? divisors(board.dividend) : board.nodes
   const { points, width, height } = layout(ghosts ? { ...board, nodes: ids } : board, game, poset)
   useLayoutEffect(() => {
@@ -284,6 +290,8 @@ export function Board({
                       selected === id ? 'picked' : '',
                       marks.includes(id) ? 'marked' : '',
                     ].join(' ')}
+                    data-mark={symbols[id]}
+                    aria-description={symbols[id]}
                     aria-label={(poison ? '毒 ' : '') + pretty(game, id)}
                     aria-pressed={id === selected || chosen.includes(id)}
                     onPointerEnter={(e) => {

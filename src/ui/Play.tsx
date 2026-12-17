@@ -1,11 +1,13 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Heart, Lightbulb, Timer, Undo2 } from 'lucide-react'
+import { ArrowRight, Heart, Lightbulb, Timer } from 'lucide-react'
 import { ExpandedAnswer, Breakdown, moves } from './Answer'
 import { numeric, valid, selection, toggle } from '../puzzle/answers'
 import { Poset } from '../core/poset'
 import { PuzzleQueue, type Ready } from '../puzzle/client'
-import { record, trial, clock, type Session, type Entry } from '../puzzle/session'
+import { record, clock, type Session, type Entry } from '../puzzle/session'
 import { label, levels } from './labels'
+import { Workspace } from './Workspace'
+import { createTree, type Tree } from '../puzzle/manual'
 import { Board, pretty } from './Board'
 
 export function answers(entry: Entry, session: Session) {
@@ -123,9 +125,8 @@ function Round({
   const [choice, choose] = useState('')
   const [selected, select] = useState('')
   const [testing, test] = useState(false)
-  const [history, track] = useState<bigint[]>([])
-  const [marks, mark] = useState<string[]>([])
-  const [poison, lost] = useState(false)
+  const removed = useState(false)
+  const [tree, setTree] = useState<Tree>()
   const [trials, count] = useState(0)
   const [changes, change] = useState(0)
   const [hint, setHint] = useState('')
@@ -173,19 +174,6 @@ function Round({
     return () => clearInterval(id)
   }, [s, t.mode])
 
-  function reset() {
-    track([])
-    lost(false)
-    mark([])
-    select('')
-  }
-  function simulate() {
-    const next = trial(t.division, poset, history, selected)
-    if (next) track(next)
-    else lost(true)
-    count(trials + 1)
-    select('')
-  }
   async function help() {
     if (!ready.hint || locked.current) return
     if (!hintStage) {
@@ -280,78 +268,58 @@ function Round({
           </div>
           <p>{q.rule} 最後の安全な駒を取れば勝ちです。</p>
 
-          <Board
-            key={index}
-            board={variant.board}
-            game={q.game}
-            poset={poset}
-            remaining={history.at(-1) ?? poset.all}
-            selected={selected}
-            marks={marks}
-            chosen={!testing && q.format === 'all' ? selection(choice) : []}
-            parameter={fill ? q : undefined}
-            select={(id) => {
-              if (!testing && q.format === 'all') {
-                if (choice) change(changes + 1)
-                choose(toggle(choice, id))
-                return
-              }
-              if (best && t.instant && !testing) {
-                void finish(id)
-                return
-              }
-              if (selected && selected !== id) change(changes + 1)
-              select(id === selected ? '' : id)
-            }}
-          />
-          {t.division === 'Analysis' && (
-            <div className="trial">
-              {testing && (
-                <>
-                  {(poison || history.at(-1) === 0n) && (
-                    <p>{poison ? '毒を取ったので負けです' : '最後の駒を取りました'}</p>
-                  )}
-                  <div className="actions">
-                    <button disabled={!selected || poison} onClick={simulate}>
-                      仮に取る
-                    </button>
-                    <button
-                      disabled={!selected}
-                      onClick={() =>
-                        mark(
-                          marks.includes(selected)
-                            ? marks.filter((m) => m !== selected)
-                            : [...marks, selected],
-                        )
-                      }
-                    >
-                      目印
-                    </button>
-                    <button
-                      disabled={!history.length && !poison}
-                      onClick={() => {
-                        if (poison) lost(false)
-                        else track(history.slice(0, -1))
-                        select('')
-                      }}
-                    >
-                      <Undo2 size={15} />
-                      戻す
-                    </button>
-                    <button onClick={reset}>リセット</button>
-                  </div>
-                </>
-              )}
-              <button
-                className="link"
-                onClick={() => {
-                  reset()
-                  test(!testing)
+          {testing && tree && t.division === 'Analysis' ? (
+            <Workspace
+              removed={removed}
+              board={variant.board}
+              game={q.game}
+              p={poset}
+              tree={tree}
+              set={setTree}
+              leave={() => test(false)}
+              onMove={() => count(trials + 1)}
+            />
+          ) : (
+            <>
+              <Board
+                key={index}
+                board={variant.board}
+                game={q.game}
+                poset={poset}
+                remaining={poset.all}
+                removed={removed}
+                selected={selected}
+                marks={[]}
+                chosen={!testing && q.format === 'all' ? selection(choice) : []}
+                parameter={fill ? q : undefined}
+                select={(id) => {
+                  if (!testing && q.format === 'all') {
+                    if (choice) change(changes + 1)
+                    choose(toggle(choice, id))
+                    return
+                  }
+                  if (best && t.instant && !testing) {
+                    void finish(id)
+                    return
+                  }
+                  if (selected && selected !== id) change(changes + 1)
+                  select(id === selected ? '' : id)
                 }}
-              >
-                {testing ? '元の盤面に戻って解答' : '仮想盤面で試す'}
-              </button>
-            </div>
+              />
+              {t.division === 'Analysis' && (
+                <div className="trial">
+                  <button
+                    className="link"
+                    onClick={() => {
+                      setTree(tree ?? createTree(poset))
+                      test(true)
+                    }}
+                  >
+                    仮想盤面で試す
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
         <section className="panel question">
@@ -403,7 +371,10 @@ function Round({
                     if (choice && choice !== v) change(changes + 1)
                     choose(v)
                     if (fill) {
-                      reset()
+                      if (i !== index) {
+                        setTree(undefined)
+                        select('')
+                      }
                       setIndex(i)
                     }
                   }}

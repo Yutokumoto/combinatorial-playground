@@ -1252,3 +1252,81 @@ details button {
 .personal strong {
   color: var(--green);
 }
+.memoLine {
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 0.8rem;
+  color: var(--green);
+}
+.piece[data-mark='候補']:after {
+  content: '○';
+  color: #164c75;
+  background: #cef1fa;
+}
+.piece[data-mark='除外']:after {
+  content: '×';
+  color: #842c1b;
+  background: #ffded4;
+}
+.manual {
+  width: min(520px, 96vw);
+  max-height: 86dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--paper);
+  padding: 0 16px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+}
+.manual::backdrop {
+  background: #19372e66;
+}
+.manual .dialogTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--paper);
+  position: sticky;
+  top: 0;
+  padding: 10px 0;
+  z-index: 3;
+}
+.manual input {
+  width: 76px;
+}
+.manual p,
+.manual .actions {
+  margin: 6px 0;
+}
+.manual textarea {
+  display: block;
+  font: inherit;
+  background: #fffaf0;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 8px;
+}
+.manual .branches {
+  background: #f6f0e4;
+  border-radius: 12px;
+  margin: 8px 0;
+  padding: 6px;
+}
+.manual .branches button {
+  margin: 4px;
+}
+.arena .trial > .actions {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+@media (max-width: 400px) {
+  .arena .trial > .actions button {
+    font-size: 12px;
+    padding: 7px 5px;
+  }
+}
