@@ -14,7 +14,19 @@ export interface Preferences {
   onlyN?: boolean
   divisorStage?: 'initial' | 'middle' | 'mixed'
 }
+export const presets = {
+  Blitz: { seconds: 60, lives: 0 },
+  Standard: { seconds: 120, lives: 3 },
+  Marathon: { seconds: 300, lives: 5 },
+}
+export type RushSettings = {
+  preset: keyof typeof presets | 'Custom'
+  seconds: number
+  lives: number
+  fixed: boolean
+}
 export interface Setup extends Preferences {
+  rush?: RushSettings
   mode: Mode
   division: Division
   terms: Terms

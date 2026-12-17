@@ -99,7 +99,10 @@ export function generate(req: RequestSpec, maxAttempts = 64) {
   if (trivial && (format === 'completion' || (format === 'judge' && mode !== 'Practice')))
     throw new Error('毒なし Rooted は必ず必勝です。勝ち手問題か毒ありを選択してください。')
   const target = random(2) ? 'N' : 'P'
-  const preferFull = game === 'divisor' && random(2) === 1
+  const preferFull =
+    game === 'divisor' &&
+    random(2) === 1 &&
+    !(target === 'P' && (format === 'judge' || (format === 'all' && !req.onlyN)))
   const used = new Set<string>()
   const past: Profile[] = []
   for (const { question: q, profile } of req.history ?? []) {

@@ -1221,3 +1221,34 @@ details button {
     font-size: 0.68rem;
   }
 }
+.rushOptions,
+.personal {
+  background: #f5efdf;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.rushOptions button {
+  flex-direction: column;
+  gap: 0;
+  font-size: 0.8rem;
+}
+.rushOptions small {
+  font-size: 0.7rem;
+}
+.rushOptions .choices button:nth-child(-n + 2) {
+  font-weight: 800;
+  color: var(--green);
+}
+.rushOptions p {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+}
+.rushOptions select {
+  padding: 8px 4px;
+  flex: auto;
+  font-size: 0.8rem;
+}
+.personal strong {
+  color: var(--green);
+}

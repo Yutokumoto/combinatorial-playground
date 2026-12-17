@@ -76,7 +76,7 @@ export class PuzzleQueue {
             mode: s.mode,
             game: s.game,
             format: s.format,
-            onlyN: !!s.onlyN,
+            onlyN: s.format === 'all' && !!s.onlyN,
             divisorStage: s.game === 'divisor' ? (s.divisorStage ?? 'mixed') : 'mixed',
             level,
             structure: s.game === 'general' ? (s.structure ?? 'Mixed') : 'Mixed',

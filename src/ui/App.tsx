@@ -2,6 +2,7 @@ import { useState, useLayoutEffect } from 'react'
 import { ChartNoAxesColumn, SlidersHorizontal, House } from 'lucide-react'
 import { initial, type Setup } from '../puzzle/types'
 import { start, type Session } from '../puzzle/session'
+import { keepBest } from '../puzzle/records'
 import { loadLogs, saveLog } from '../puzzle/log'
 import { Lobby, Tuner } from './Lobby'
 import { Play } from './Play'
@@ -37,6 +38,11 @@ export default function App() {
   function update(next: Session) {
     setSession(next)
     if (next.reason) {
+      try {
+        keepBest(next)
+      } catch {
+        warn(true)
+      }
       show('result')
       try {
         setLogs(saveLog(next))
@@ -99,7 +105,7 @@ export default function App() {
         {screen === 'play' && session && (
           <Play key={session.id + ':' + session.level} session={session} update={update} />
         )}
-        {screen === 'result' && session && <Results s={session} replay={play} back={home} />}
+        {screen === 'result' && session && <Results logs={logs} s={session} replay={play} back={home} />}
       </main>
       <footer>Combinatorial Playground　 /　 V0.P.1 試作版</footer>
     </>

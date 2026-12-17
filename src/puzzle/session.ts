@@ -1,7 +1,7 @@
 import { matches } from './answers'
 import { move } from '../core/game'
 import type { Poset } from '../core/poset'
-import type { Question, Setup, Solution, Division } from './types'
+import type { Question, Setup, Solution, Division, Format } from './types'
 
 export type Reason = 'time' | 'lives' | 'stop' | 'shortage' | 'cancel'
 export interface Entry {
@@ -34,14 +34,24 @@ export interface Session {
   finalWait?: number
 }
 
+export const multipliers: Record<Format, number> = {
+  judge: 1,
+  best: 1.5,
+  all: 2,
+  sg: 2,
+  sum: 2,
+  piles: 2.5,
+  completion: 1,
+}
 export function start(settings: Setup, device: string): Session {
-  const { balance: b } = settings
+  const rush = settings.mode === 'Rush' && settings.rush
+  const b = rush ? { ...settings.balance, seconds: rush.seconds, lives: rush.lives } : settings.balance
   return {
     id: crypto.randomUUID(),
     created: new Date().toISOString(),
     device,
-    settings: structuredClone(settings),
-    versions: { generator: 3, difficulty: 3, rules: 1, scoring: 1 },
+    settings: structuredClone({ ...settings, balance: b }),
+    versions: { generator: 3, difficulty: 3, rules: 1, scoring: 2 },
     score: 0,
     lives: b.lives,
     level: b.initial,
@@ -82,15 +92,18 @@ export function record(s: Session, a: Attempt, solution?: Solution): Session {
           : 'wrong'
   const right = result === 'correct'
   const miss = result === 'wrong' || result === 'skip'
+  const multiplier = multipliers[a.question.format]
   const delta = right
-    ? Math.round(b.base * s.level * (1 + (b.bonus / 100) * Math.min(s.combo, b.cap)))
+    ? Math.round(b.base * s.level * multiplier * (1 + (b.bonus / 100) * Math.min(s.combo, b.cap)))
     : result === 'wrong'
-      ? -b.penalty * s.level
+      ? -Math.round(b.penalty * s.level * multiplier)
       : 0
-  const lives = s.lives - Number(!practice && miss)
+  const unlimited = mode === 'Rush' && b.lives === 0
+  const lives = s.lives - Number(!practice && !unlimited && miss)
   const correct = s.correct + Number(right)
   const combo = right ? s.combo + 1 : 0
   let level = s.level
+  if (mode === 'Rush' && !s.settings.rush?.fixed && right && correct % 3 === 0) level++
   if (mode === 'Survival' && right && correct % b.interval === 0) level++
   if (practice) {
     if (right && combo % b.interval === 0) level++
@@ -108,7 +121,7 @@ export function record(s: Session, a: Attempt, solution?: Solution): Session {
     changes: a.changes,
     ...(solution ? { solution } : {}),
   }
-  const reason = expired ? 'time' : a.stop ? 'stop' : lives === 0 ? 'lives' : undefined
+  const reason = expired ? 'time' : a.stop ? 'stop' : !unlimited && lives === 0 ? 'lives' : undefined
   return {
     ...s,
     lives,

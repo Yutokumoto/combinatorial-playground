@@ -3,7 +3,7 @@ import { Poset } from '../core/poset'
 import type { Entry, Session } from './session'
 import { games, formats } from './types'
 
-const key = 'playground.trials.v1'
+const key = 'playground.trials.v2'
 // Stored results are for reporting only. Never send stored answers back to the solver.
 function isEntry(e: Entry) {
   const q = e?.question
@@ -62,7 +62,7 @@ function isEntry(e: Entry) {
   )
 }
 
-export function loadLogs(): Session[] {
+function read(key: string): Session[] {
   const data: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
   if (
     !Array.isArray(data) ||
@@ -80,10 +80,13 @@ export function loadLogs(): Session[] {
     throw new Error('試遊記録の形式が不正です')
   return data
 }
+export function loadLogs() {
+  return [...read(key), ...read('playground.trials.v1')]
+}
 export function saveLog(session: Session) {
-  const logs = [session, ...loadLogs().filter((s) => s.id !== session.id)].slice(0, 100)
+  const logs = [session, ...read(key).filter((s) => s.id !== session.id)].slice(0, 100)
   localStorage.setItem(key, JSON.stringify(logs))
-  return logs
+  return [...logs, ...read('playground.trials.v1')]
 }
 
 export function statistics(entries: Entry[]) {

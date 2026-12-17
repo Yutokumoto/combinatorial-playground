@@ -248,7 +248,7 @@ function Round({
         {t.mode !== 'Practice' && (
           <span>
             <Heart fill="currentColor" color="#c75637" size={17} />
-            {s.lives}
+            {s.lives || '∞'}
           </span>
         )}
         {t.mode === 'Rush' && (
@@ -434,7 +434,7 @@ function Round({
               </button>
             )}
             <button className="link" onClick={() => finish(null)}>
-              スキップ{t.mode !== 'Practice' ? '（−1 ライフ）' : ''}
+              スキップ{t.mode !== 'Practice' && s.lives ? '（−1 ライフ）' : ''}
             </button>
           </div>
           {hint && <p role="status">{hint}</p>}
