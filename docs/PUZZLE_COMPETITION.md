@@ -1,4 +1,6 @@
-# Puzzle & Competition — Ver.1 改訂2
+# Puzzle & Competition — Ver.1 改訂3
+
+[改訂3の変更と受入条件](REVISION_3.md) を優先する。穴埋めは Practice の明示選択に残し、標準競技・Mixed から除く。
 
 ## 確定範囲
 Playと同格の入口。General Poset（単一山）、Multi-Poset（独立山）、Chomp、Divisor、Nim。Specialistは単一ゲーム、Grand Challengeは複数ゲーム・複数問題形式の総合競技。初期プリセットとカスタム設定を用意する。Wythoff Nim、Kayles、Green Hackenbush、Cramは将来候補。
@@ -22,7 +24,7 @@ Mental: 盤面確認、ズーム、除去プレビューのみ。手動マーキ
 以下の数値・ペナルティは試遊用暫定設定。競技設定は開始時に固定し、途中変更は記録対象外とする。
 | 形式 | 基本ルール | 難易度進行 |
 |---|---|---|
-| Rush | 60/120/300秒、3誤答またはライフ消費で終了。時間内の得点 | Fixed |
+| Rush | 60/120/300秒、3誤答またはライフ消費で終了。時間内の得点 | V0.P.1 は Fixed、V0.P.2 から上昇型 |
 | Survival | 時間制限なし、3ライフ、正解ごとに進行 | Progressive |
 | Sprint | 10/20/50正解までの実経過時間。誤答・スキップでも時計継続 | Fixed |
 | Practice | 無制限、自由スキップ、任意ヒントと復習 | Adaptive |
