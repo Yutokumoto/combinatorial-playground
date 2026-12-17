@@ -90,8 +90,11 @@ test('PN shortcuts, prefetch, cancel and reconfigure', async ({ page }) => {
   await choose(page, 'Rush', '勝敗予想', 'スタート')
   await expect(page.locator('.board')).toBeVisible()
   await expect.poll(() => workers).toBeGreaterThanOrEqual(3)
+  // Wait for the newly mounted controls to be stable before sending each shortcut.
+  await page.getByRole('button', { name: '必勝', exact: true }).hover()
   await page.keyboard.press('n')
   await expect(page.getByText('第 2 問')).toBeVisible()
+  await page.getByRole('button', { name: '必敗', exact: true }).hover()
   await page.keyboard.press('p')
   await expect(page.getByText('第 3 問')).toBeVisible()
   await click(page, '終了')

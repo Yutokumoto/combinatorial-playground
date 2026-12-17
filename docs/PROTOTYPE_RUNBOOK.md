@@ -36,7 +36,7 @@ Vite の表示したアドレスで開く。試作版はトップと `#/puzzle`�
 - 難度変更・終了・中止時にキューを破棄し、条件に合わせて再構築。問題不足やタイムアウトを明示する。Chomp は全勝ち手とその転置正規化後の P 局面を評価し、直前と同じ到達先や定石、頻出系列を減点する。分類は証明済み定石の網羅リストではない。
 - 第1回試遊、確定事項と後続仕様は [Revision 3](REVISION_3.md)、今回の比較条件は [計測記録](QUALITY_MEASUREMENTS.md) を参照。
 
-## 検証と公開準備
+## ローカル検証
 
 ```sh
 npm test
@@ -47,7 +47,20 @@ npm run test:e2e
 
 ビルドには型検査を含む。既存 Chromium があるクラウドでは最後の2行を `CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e` に置き換えられる。Vite が出力する dist/ は相対パスを使用する。
 
-公開は承認後のみ。承認済みの変更が main に入った後、リポジトリ設定の Pages で GitHub Actions を選び、Actions の「Publish reviewed prototype」を main から手動実行する。確認入力は `PUBLISH`。ビルド・テスト後に dist/ を github-pages 環境に配信する。push や PR を契機とする公開処理はない。実際の URL はデプロイ結果で確認する。
+## CI と GitHub Pages 公開
+
+リポジトリの Settings → Pages → Source は GitHub Actions を使用する。実行履歴は [Verify and publish prototype](https://github.com/Yutokumoto/combinatorial-playground/actions/workflows/pages.yml) で確認できる。
+
+- PR の作成・コミット追加・再オープン・レビュー準備完了で `Verify prototype` が実行される。同じ PR の古い検証は中止する。`npm ci` 後に数学・競技テスト、型検査を含む本番ビルド、Chromium での Playwright E2E を実行する。PR は読み取り権限だけで検証し、公開用成果物をアップロードしない。
+- **main へのマージが公開承認を兼ねる。** main への直接 push も公開対象になるため、変更は PR でレビューする。main 更新後に同じ検証をやり直し、成功した実行の `dist/` だけを配信する。公開処理は直列に実行し、成果物のアップロード前に main が進んでいれば中止する。
+- 検証失敗時は公開ジョブが起動せず、現在のサイトはそのまま残る。失敗したステップのログを調べ、修正 PR を作成する。一時的な障害なら Actions から最新の実行を再試行できる。公開権限は `github-pages` 環境の `deploy` ジョブだけが持つ。
+
+## 手動公開と復旧
+
+1. Actions で「Verify and publish prototype」→「Run workflow」を選び、実行ブランチを `main` にする。`confirm` に `PUBLISH` を入力する。
+2. 最新版を再公開するときは `revision` を空欄にする。復旧時は以前の **deploy が成功した実行** の Summary にある `Pages source` の40桁の SHA を指定する。旧手動ワークフローの場合はその実行の main コミット SHA を使う。
+3. 実行すると main の第一親をたどれるコミットに限って再検証・再ビルドする。ブランチ名、短縮 SHA、未マージのコミットは受け付けない。古い実行の成果物には依存しない。復旧対象でもテストに失敗すれば公開しない。
+4. Summary の SHA と `deploy` の成功を確認し、表示された URL で動作を確認する。復旧は main の履歴を変更しない。次の main 更新で自動公開されるため、不具合の修正か取り消しを PR に含める。
 
 ## 本番への引き継ぎ
 
