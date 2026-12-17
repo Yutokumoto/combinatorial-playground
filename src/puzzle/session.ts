@@ -40,7 +40,7 @@ export function start(settings: Setup, device: string): Session {
     created: new Date().toISOString(),
     device,
     settings: structuredClone(settings),
-    versions: { generator: 1, difficulty: 1, rules: 1, scoring: 1 },
+    versions: { generator: 2, difficulty: 2, rules: 1, scoring: 1 },
     score: 0,
     lives: b.lives,
     level: b.initial,

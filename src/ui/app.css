@@ -650,3 +650,467 @@ button.piece.picked {
     font-size: 0.74rem;
   }
 }
+
+.structure {
+  margin-bottom: 16px;
+}
+.structure label {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+}
+.structure p {
+  margin-top: 8px;
+  font-size: 0.84rem;
+}
+.structure input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+button.piece.target,
+.board small.target {
+  outline: 3px dashed #1669a2;
+  outline-offset: 0;
+  background-color: #def2ff;
+}
+button.piece.winning {
+  outline: 4px solid #14816c;
+  outline-offset: -2px;
+}
+button.piece.mine:after {
+  position: absolute;
+  content: '自';
+  color: white;
+  background: #2254a0;
+  right: -5px;
+  top: -5px;
+  font-size: 12px;
+  padding: 3px;
+  border-radius: 50%;
+}
+.boardArea .scroll {
+  overscroll-behavior: contain;
+  user-select: none;
+  touch-action: pan-x pan-y;
+}
+.boardArea .scroll > div {
+  overflow: clip;
+}
+.boardArea .zoom {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  padding: 0;
+}
+.boardArea {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 26px;
+  min-height: 0;
+}
+.boardArea .scroll {
+  max-height: none;
+  min-height: 0;
+}
+.boardArea .caption {
+  padding: 0 4px;
+  font-size: 0.8rem;
+  line-height: 24px;
+}
+body:has(.arena) {
+  overflow: hidden;
+}
+body:has(.arena) :is(header, footer) {
+  display: none;
+}
+body:has(.arena) main {
+  width: 100%;
+}
+.arena {
+  margin: auto;
+  max-width: 1180px;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: 60px 38px minmax(0, 1fr);
+  padding: clamp(8px, 2vh, 20px) 16px max(14px, env(safe-area-inset-bottom));
+  gap: 8px;
+}
+.arena .scorebar {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.3fr 1fr 1.3fr auto;
+  gap: 4px;
+  margin: 0;
+  padding: 0 20px;
+  font-weight: 700;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.arena .scorebar .link {
+  grid-column: 6;
+}
+.arena .scorebar span:has(.lucide-timer) {
+  font-size: 1.1em;
+  font-weight: 800;
+}
+.arena .last {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #eee6d6;
+  letter-spacing: 0.04em;
+  color: #634b30;
+}
+.arena .last.correct {
+  background: #d9eee3;
+  color: #125d48;
+}
+.arena .last.wrong {
+  background: #ffe0d2;
+  color: #94361e;
+}
+.arena .round {
+  height: 100%;
+  align-items: stretch;
+  grid-template-columns: minmax(0, 1.55fr) minmax(315px, 1fr);
+  gap: 16px;
+}
+.arena .panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+}
+.arena .field .boardArea {
+  flex: 1;
+  margin: 0;
+}
+.arena .field .tags {
+  font-size: 0.9rem;
+}
+.arena .trial {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.arena .trial p {
+  margin: 0;
+}
+.arena .trial .actions button {
+  padding: 0.5rem;
+  font-size: 0.85rem;
+}
+.arena .question {
+  position: relative;
+  justify-content: center;
+  gap: 8px;
+}
+.arena .question h2 {
+  margin: 0;
+}
+.arena .question > p {
+  font-size: 0.9rem;
+  margin: 0;
+}
+.arena .question .actions {
+  margin: 0;
+}
+.arena .question .primary,
+.arena .instant,
+.arena:not(.fill) .answers {
+  margin: 0;
+  height: 54px;
+  flex: none;
+}
+.arena .instant {
+  display: grid;
+  place-items: center;
+  background: var(--mint);
+  border-radius: 12px;
+  font-weight: bold;
+}
+.arena .answers {
+  flex-wrap: nowrap;
+}
+.arena .answers button {
+  height: 100%;
+  font-weight: bold;
+}
+.arena:not(.fill) .answers button {
+  background: var(--green);
+  color: white;
+}
+.arena:not(.fill) .answers button + button {
+  background: #824329;
+}
+.arena .answers button:enabled:hover {
+  filter: brightness(1.15);
+}
+.arena .question [role='status'] {
+  color: #80421a;
+  line-height: 1.35;
+}
+.arena .question > .actions {
+  min-height: 40px;
+}
+.arena .question .link {
+  font-size: 0.84rem;
+}
+.arena.fill .answers {
+  margin: 0;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.arena.fill .answers button {
+  min-width: 35px;
+  min-height: 39px;
+  height: auto;
+  padding: 0.35rem;
+}
+.arena.fill .question > strong {
+  color: #1669a2;
+}
+.arena:not(.fill) .question > p:not([role]) {
+  height: 68px;
+}
+.arena:not(.fill) .question h2 {
+  height: 50px;
+}
+.arena .field .link {
+  min-height: 42px;
+}
+@media (max-width: 760px) and (orientation: portrait), (max-width: 580px) {
+  .arena {
+    padding: 6px 7px max(9px, env(safe-area-inset-bottom));
+    gap: 5px;
+    grid-template-rows: 46px 29px minmax(0, 1fr);
+  }
+  .arena .scorebar {
+    font-size: clamp(11px, 3.3vw, 15px);
+    padding: 0 6px;
+    gap: 2px;
+  }
+  .arena .scorebar .link {
+    font-size: inherit;
+  }
+  .arena .scorebar svg {
+    width: 14px;
+  }
+  .arena .scorebar span {
+    gap: 2px;
+  }
+  .arena .round {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .arena .panel {
+    padding: 8px 10px;
+    border-radius: 14px;
+  }
+  .arena .field .tags {
+    font-size: 0.78rem;
+    gap: 4px;
+  }
+  .arena .field p {
+    line-height: 1.3;
+    font-size: 0.8rem;
+    margin: 4px 0;
+  }
+  .arena .question {
+    gap: 4px;
+    padding-bottom: 6px;
+  }
+  .arena .question .eyebrow,
+  .arena .question > p:not([role]) {
+    display: none;
+  }
+  .arena .question h2,
+  .arena:not(.fill) .question h2 {
+    height: 26px;
+    font-size: 1rem;
+    justify-content: center;
+  }
+  .arena .question > strong {
+    font-size: 0.83rem;
+  }
+  .arena .question .primary,
+  .arena .instant,
+  .arena:not(.fill) .answers {
+    height: 46px;
+  }
+  .arena .trial .actions {
+    margin: 4px 0 0;
+    gap: 4px;
+  }
+  .arena .trial .actions button {
+    font-size: 0.76rem;
+    padding: 6px;
+  }
+  .arena .trial .link {
+    padding: 4px;
+    min-height: 35px;
+  }
+  .arena .question .link {
+    padding: 4px;
+  }
+  .arena .question > .actions {
+    min-height: 36px;
+  }
+  .arena.fill .answers button {
+    min-width: 29px;
+  }
+  .arena .question [role='status'] {
+    font-size: 0.78rem;
+  }
+  .arena .question > p[role='status'] {
+    padding: 0;
+  }
+  .arena.sandbox .question > p[role='status'] {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .arena {
+    grid-template-rows: 38px 25px minmax(0, 1fr);
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .arena .scorebar {
+    font-size: 0.85rem;
+  }
+  .arena .scorebar .link {
+    padding: 0;
+  }
+  .arena .round {
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) minmax(235px, 38%);
+  }
+  .arena .panel {
+    padding: 7px;
+    font-size: 0.8rem;
+    gap: 4px;
+  }
+  .arena .question .eyebrow,
+  .arena .question > p:not([role]) {
+    display: none;
+  }
+  .arena .question h2,
+  .arena:not(.fill) .question h2 {
+    font-size: 0.95rem;
+    height: 26px;
+  }
+  .arena .field p,
+  .arena .question > p {
+    line-height: 1.25;
+    font-size: 0.75rem;
+    margin: 0;
+  }
+  .arena .field .tags {
+    font-size: 0.74rem;
+  }
+  .arena .trial {
+    flex-direction: row;
+    gap: 4px;
+    justify-content: center;
+  }
+  .arena .trial .actions {
+    margin: 0;
+    gap: 3px;
+  }
+  .arena .trial .actions button,
+  .arena .trial .link {
+    padding: 3px;
+    font-size: 0.73rem;
+    min-height: 30px;
+  }
+  .arena .question .primary,
+  .arena .instant,
+  .arena:not(.fill) .answers {
+    height: 40px;
+    padding: 0;
+  }
+  .arena .question .link {
+    font-size: 0.77rem;
+    padding: 0;
+  }
+  .arena.fill .answers button {
+    min-height: 28px;
+    padding: 0;
+    min-width: 29px;
+  }
+  .arena .question > .actions {
+    min-height: 28px;
+  }
+}
+.thumb {
+  width: 72px;
+  height: 56px;
+}
+.openReview {
+  display: grid;
+  justify-items: center;
+  font-size: 0.78rem;
+  padding: 0.25rem 0.5rem;
+}
+.review {
+  max-width: 780px;
+  display: grid;
+  gap: 12px;
+  margin: 20px auto;
+}
+.review .boardArea {
+  height: clamp(280px, 50dvh, 520px);
+}
+.review .answers {
+  flex-wrap: wrap;
+}
+.right,
+.review .right,
+.comparison {
+  background: var(--mint);
+  color: var(--green);
+}
+.comparison {
+  padding: 12px;
+  border-radius: 10px;
+}
+.comparison p {
+  color: inherit;
+}
+.review table {
+  font-size: 0.86rem;
+}
+.review .actions button,
+.review table button {
+  padding: 0.45rem;
+}
+.review table td,
+.review table th {
+  padding: 6px;
+}
+summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 700;
+}
+details button {
+  margin: 8px 0;
+}
+.boardArea {
+  grid-template-rows: minmax(0, 1fr) 39px;
+}
+.boardArea .zoom {
+  top: auto;
+  bottom: 1px;
+}
+.boardArea .caption {
+  text-align: left;
+  padding: 0 0 0 8px;
+  width: calc(100% - 88px);
+  line-height: 1.3;
+  align-self: center;
+}

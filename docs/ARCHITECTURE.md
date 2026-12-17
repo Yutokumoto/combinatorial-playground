@@ -1,5 +1,7 @@
 # 技術設計
 
+[改訂3の変更と受入条件](REVISION_3.md) を優先する。試作では出題用 Worker と終了後専用 Worker を分離する。現問と先行2問を上限とし、出題前の判定・解法情報は Worker 内に留める。分類と正規化の責務は src/puzzle/classification.ts が持つ。
+
 ## A1 技術方針
 TypeScript、React、Vite、SVG、Web Worker、IndexedDB、LocalStorage、Vitest、Playwright。GitHub Pages静的公開。専用サーバー不要。依存バージョンは実装時に互換性を確認し固定、lockfileをコミット。GitHub Pagesのサブパスと直接アクセスを考慮しhash routing等を採用。クラウド開発で `npm ci`, `npm run dev`, `npm run build`, `npm test`, `npm run test:e2e` を用意する。
 

@@ -24,7 +24,7 @@ test('all 15 combinations allow practice, hints and grading on a narrow touch vi
       await expect(page.getByRole('status')).toBeVisible()
       if (format === '勝ち手') await page.locator('.piece:not(.poison)').first().tap()
       else await page.locator('.answers button').last().tap()
-      await page.locator('.question .primary').tap()
+      if (format !== '勝敗予想') await page.locator('.question .primary').tap()
       await expect(page.getByText(/^正解：/)).toBeVisible()
       await click(page, '練習を終了')
       await click(page, '設定に戻る')
@@ -82,7 +82,7 @@ test('tuned Rush expires without automatic analysis or simulation', async ({ pag
   await expect(page.locator('.board')).toBeVisible()
   await expect(page.getByText(/仮に取る|ヒント|目印|仮想盤面|正解：|解析を/)).toHaveCount(0)
   await expect(page.getByText('タイムアップ')).toBeVisible()
-  await expect(page.getByText('時間切れ')).toBeVisible()
+  await expect(page.getByRole('cell', { name: '時間切れ' })).toBeVisible()
 })
 
 test('stalled Worker is terminated on cancel and on timeout, with a clean retry', async ({ page }) => {
